@@ -7,7 +7,7 @@ namespace UtilityAI
 {
     /** <summary>An amount added to an option's tier while a condition holds.</summary> */
     [Serializable]
-    public sealed class TierBoost<TContext>
+    public sealed class TierBoost<TContext> : IAuthoredBoost
     {
         #region Inspector Fields
 
@@ -26,6 +26,8 @@ namespace UtilityAI
 
         /** <summary>Added to the tier.</summary> */
         public int Amount { get => amount; set => amount = value; }
+
+        AuthoredPart IAuthoredBoost.AuthoredCondition => new(condition);
 
         #endregion
 

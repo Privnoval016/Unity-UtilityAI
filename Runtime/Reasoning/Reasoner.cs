@@ -10,7 +10,7 @@ namespace UtilityAI
      * it.</summary>
      */
     [Serializable]
-    public class Reasoner<TContext, TAction, TSubject> where TAction : class
+    public class Reasoner<TContext, TAction, TSubject> : IAuthoredReasoner where TAction : class
     {
         #region Inspector Fields
 
@@ -58,6 +58,12 @@ namespace UtilityAI
 
         /** <summary>The worth of subjects, or null for all equal.</summary> */
         public ISubjectWeight<TContext, TSubject> SubjectWeight { get => subjectWeight; set => subjectWeight = value; }
+
+        IReadOnlyList<IAuthoredOption> IAuthoredReasoner.AuthoredOptions => Options;
+
+        IReadOnlyList<AuthoredPart> IAuthoredReasoner.AuthoredSources => AuthoredPart.All(Sources);
+
+        AuthoredPart IAuthoredReasoner.AuthoredSubjectWeight => new(subjectWeight);
 
         #endregion
 

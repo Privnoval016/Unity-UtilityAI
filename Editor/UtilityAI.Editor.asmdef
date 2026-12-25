@@ -1,0 +1,20 @@
+{
+    "name": "UtilityAI.Editor",
+    "rootNamespace": "UtilityAI.EditorTools",
+    "references": [
+        "UtilityAI",
+        "Extensions",
+        "Extensions.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

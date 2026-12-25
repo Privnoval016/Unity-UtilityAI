@@ -5,7 +5,7 @@ namespace UtilityAI
 {
     /** <summary>A drawn curve over positions 0 to 1, clamped to 0 to 1. With no keys it is a constant 1.</summary> */
     [Serializable]
-    public sealed class CustomCurve : IResponseCurve
+    public sealed class CustomCurve : IResponseCurve, IAuthoredCurve
     {
         #region Inspector Fields
 
@@ -17,6 +17,12 @@ namespace UtilityAI
         #region Private Fields
 
         [NonSerialized] private bool _warnedEmpty;
+
+        #endregion
+
+        #region Properties
+
+        bool IAuthoredCurve.IsBlank => curve == null || curve.length == 0;
 
         #endregion
 

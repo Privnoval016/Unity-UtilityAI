@@ -1,0 +1,17 @@
+using System.Collections.Generic;
+
+namespace UtilityAI
+{
+    /** <summary>A reasoner as authored, for tools that don't know its type arguments.</summary> */
+    public interface IAuthoredReasoner
+    {
+        /** <summary>The options, in roll order; entries may be null.</summary> */
+        IReadOnlyList<IAuthoredOption> AuthoredOptions { get; }
+
+        /** <summary>The option sources; entries may be null.</summary> */
+        IReadOnlyList<AuthoredPart> AuthoredSources { get; }
+
+        /** <summary>The reasoner's subject worth.</summary> */
+        AuthoredPart AuthoredSubjectWeight { get; }
+    }
+}

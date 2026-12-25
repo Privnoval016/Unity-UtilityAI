@@ -7,7 +7,7 @@ namespace UtilityAI
 {
     /** <summary>One factor while a condition holds, another otherwise. A missing condition gives 1.</summary> */
     [Serializable]
-    public sealed class ConditionConsideration<TContext> : IConsideration<TContext>
+    public sealed class ConditionConsideration<TContext> : IConsideration<TContext>, IConditionalConsideration
     {
         #region Inspector Fields
 
@@ -35,6 +35,8 @@ namespace UtilityAI
 
         /** <summary>The name shown in records.</summary> */
         public string Label { get => string.IsNullOrEmpty(label) ? "Condition" : label; set => label = value; }
+
+        AuthoredPart IConditionalConsideration.AuthoredCondition => new(condition);
 
         #endregion
 

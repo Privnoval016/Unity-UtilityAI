@@ -14,7 +14,7 @@ namespace UtilityAI
      * <typeparam name="TSubject">What an action can act on; <see cref="NoSubject"/> for none.</typeparam>
      */
     [Serializable]
-    public sealed class Option<TContext, TAction, TSubject> where TAction : class
+    public sealed class Option<TContext, TAction, TSubject> : IAuthoredOption where TAction : class
     {
         #region Inspector Fields
 
@@ -117,6 +117,22 @@ namespace UtilityAI
 
         /** <summary>The shared nested reasoner asset, or null.</summary> */
         public ReasonerAsset<TContext, TAction, TSubject> ChildAsset { get => childAsset; set => childAsset = value; }
+
+        AuthoredPart IAuthoredOption.AuthoredGate => new(gate);
+
+        AuthoredPart IAuthoredOption.AuthoredAction => new(action);
+
+        IAuthoredReasoner IAuthoredOption.AuthoredChild => child;
+
+        IAuthoredReasoner IAuthoredOption.AuthoredChildAsset => childAsset != null ? childAsset.Reasoner : null;
+
+        IReadOnlyList<IAuthoredBoost> IAuthoredOption.AuthoredBoosts => TierBoosts;
+
+        IReadOnlyList<AuthoredPart> IAuthoredOption.AuthoredConsiderations => AuthoredPart.All(Considerations);
+
+        AuthoredPart IAuthoredOption.AuthoredSubjects => new(subjects);
+
+        AuthoredPart IAuthoredOption.AuthoredSubjectWeight => new(subjectWeight);
 
         #endregion
 

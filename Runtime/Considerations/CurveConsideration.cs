@@ -9,7 +9,7 @@ namespace UtilityAI
      * swapped; a range of no width is a step at its value. A missing reading gives 1.</summary>
      */
     [Serializable]
-    public sealed class CurveConsideration<TContext> : IConsideration<TContext>
+    public sealed class CurveConsideration<TContext> : IConsideration<TContext>, IRangedConsideration
     {
         #region Inspector Fields
 
@@ -55,6 +55,12 @@ namespace UtilityAI
         /** <summary>The shape over the range.</summary> */
         public IResponseCurve Curve { get => curve; set => curve = value; }
 
+        AuthoredPart IRangedConsideration.AuthoredReading => new(reading);
+
+        string IRangedConsideration.Unit => reading?.Unit ?? string.Empty;
+
+        Vector2 IRangedConsideration.ReadingRange => reading?.DefaultRange ?? new Vector2(0f, 1f);
+
         #endregion
 
         #region Public API
@@ -96,22 +102,9 @@ namespace UtilityAI
 
         private float Position(float value)
         {
-            var low = min;
-            var high = max;
-            if (low > high)
-            {
-                Warn(ref _warnedBackwards, "UtilityAI: a consideration's range is backwards; it is swapped.");
-                (low, high) = (high, low);
-            }
-
-            if (low == high)
-            {
-                Warn(ref _warnedNoWidth, "UtilityAI: a consideration's range has no width; it is a step.");
-                return value >= low ? 1f : 0f;
-            }
-
-            if (value >= high) return 1f;
-            return value <= low ? 0f : (value - low) / (high - low);
+            if (min > max) Warn(ref _warnedBackwards, "UtilityAI: a consideration's range is backwards; it is swapped.");
+            if (min == max) Warn(ref _warnedNoWidth, "UtilityAI: a consideration's range has no width; it is a step.");
+            return RangePosition.Of(value, min, max);
         }
 
         private static void Warn(ref bool warned, string message)
