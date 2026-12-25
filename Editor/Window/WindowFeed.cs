@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 
@@ -40,7 +41,7 @@ namespace UtilityAI.EditorTools
         }
 
         /** <summary>Raised after a new read.</summary> */
-        public event System.Action OnRead = delegate { };
+        public event Action OnRead = delegate { };
 
         #endregion
 

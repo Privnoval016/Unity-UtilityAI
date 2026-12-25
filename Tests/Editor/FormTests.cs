@@ -7,6 +7,8 @@ namespace UtilityAI.EditorTools.Tests
     /** <summary>What the drawers and the window show: headlines, fields by mode, headings and trimming.</summary> */
     public sealed class FormTests
     {
+        private interface INothing { }
+
         #region Public API
 
         [Test]
@@ -86,6 +88,30 @@ namespace UtilityAI.EditorTools.Tests
             Assert.That(FieldModes.ShowsSubjectWeight(ChoiceOrder.Together, false), Is.True);
             Assert.That(FieldModes.ShowsSubjectStep(ChoiceOrder.SubjectFirst, true), Is.False);
             Assert.That(FieldModes.ShowsSubjectStep(ChoiceOrder.OptionFirst, true), Is.True);
+        }
+
+        [Test]
+        public void AHostsForm_HidesAndRenames()
+        {
+            var form = new ReasonerForm().Hide(ReasonerFields.Order).Rename(ReasonerFields.CooldownCommits, "Wait");
+
+            Assert.That(form.Shows(ReasonerFields.Order), Is.False);
+            Assert.That(form.Shows(ReasonerFields.CooldownSeconds), Is.True, "Control: timed by default.");
+            Assert.That(form.NameOf(ReasonerFields.CooldownCommits), Is.EqualTo("Wait"));
+            Assert.That(form.NameOf(ReasonerFields.Weight), Is.Null, "The field's own name.");
+
+            form.Untimed = true;
+            Assert.That(form.Shows(ReasonerFields.CooldownSeconds), Is.False);
+            Assert.That(form.Shows(ReasonerFields.CommitTime), Is.False);
+        }
+
+        [Test]
+        public void APickerWithNoTypes_IsKnown()
+        {
+            Assert.That(Pickable.Reference(typeof(INothing)), Is.False);
+            Assert.That(Pickable.Reference(typeof(IResponseCurve)), Is.True);
+            Assert.That(Pickable.Asset(typeof(ReasonerAsset<ProbeContext, ProbeAction, NoSubject>)), Is.True);
+            Assert.That(Pickable.Asset(typeof(ReasonerAsset<FormTests, ProbeAction, NoSubject>)), Is.False);
         }
 
         [Test]

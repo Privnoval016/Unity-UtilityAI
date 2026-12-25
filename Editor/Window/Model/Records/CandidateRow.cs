@@ -34,6 +34,9 @@ namespace UtilityAI.EditorTools
         /** <summary>The lines shown when the row is unfolded.</summary> */
         public IReadOnlyList<string> Details { get; }
 
+        /** <summary>Whether unfolding tells more than the columns do.</summary> */
+        public bool Expandable { get; }
+
         #endregion
 
         #region Public API
@@ -50,6 +53,8 @@ namespace UtilityAI.EditorTools
             Reason = reason;
             Chosen = chosen;
             Details = CandidateDetails.Of(candidate);
+            Expandable = candidate.Factors.Count > 0 || candidate.Modifiers.Count > 0 || candidate.TierBoost != 0
+                         || candidate.Inertia != 1f;
         }
 
         #endregion

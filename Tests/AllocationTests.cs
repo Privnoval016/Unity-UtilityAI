@@ -86,7 +86,10 @@ namespace UtilityAI.Tests
             memory.Log.Recording = recording;
             var random = new SeededRandom(3);
             for (var i = 0; i < Warm * 4; i++) reasoner.Decide(context, memory, random);
+            Assert.That(reasoner.Decide(context, memory, random).Kind, Is.EqualTo(DecisionKind.Chosen),
+                "Control: something was chosen.");
 
+            Assert.That(() => new byte[1024], Is.AllocatingGCMemory(), "Control: a deliberate allocation must be measured.");
             Assert.That(() =>
             {
                 for (var i = 0; i < Measured; i++) reasoner.Decide(context, memory, random);

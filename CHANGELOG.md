@@ -9,5 +9,5 @@ First version.
 - Subjects, chosen Option First, Subject First or Together, listed by an option's source or by the reasoner for its
   action.
 - Agent memory (commit, begin and end, capture and restore), a record of every decision, and a registry of agents.
-- Editor: drawers for reasoners, options and considerations, live validation, and the decision window.
+- Editor: drawers for reasoners, options and considerations, live validation, and the decision window. A host can hide and rename fields and derive its own drawers.
 - Samples: a villager's day, a real-time skirmisher, a duelist and a companion.

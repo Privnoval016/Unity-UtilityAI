@@ -6,7 +6,6 @@ namespace UtilityAI.EditorTools
     /** <summary>What is likely wrong in an authored reasoner. Reads it only.</summary> */
     public static class ReasonerValidation
     {
-        private const int MaxDepth = 8;
 
         #region Public API
 
@@ -53,7 +52,7 @@ namespace UtilityAI.EditorTools
                 var first = messages.Count;
                 CheckId(options, i, where, messages);
                 CheckLimitIds(option, ids, where, messages);
-                if (!reasoner.AuthoredActionSubjects.IsSet) CheckShadowed(options, option, where, messages);
+                if (!AsksByAction(reasoner)) CheckShadowed(options, option, where, messages);
                 CheckShared(option, where, shared, holders, messages);
                 CheckOption(option, where, messages);
                 CheckChild(option, where, above, messages);
@@ -99,6 +98,7 @@ namespace UtilityAI.EditorTools
                     onlyIndex));
         }
 
+        /** <summary>Whether anything in it, nested ones too, gives subjects.</summary> */
         public static bool HasSubjects(IAuthoredReasoner reasoner)
         {
             if (reasoner.AuthoredActionSubjects.IsSet || reasoner.AuthoredSources.Count > 0) return true;
@@ -268,13 +268,17 @@ namespace UtilityAI.EditorTools
             if (child == null) return;
             if (above.ReferenceIndexOf(child) >= 0)
                 messages.Add(new ValidationMessage(where, "reaches itself and is dropped. Point its child elsewhere."));
-            else if (above.Count >= MaxDepth)
-                messages.Add(new ValidationMessage(where, "nests deeper than eight reasoners. Flatten the choices."));
+            else if (above.Count >= ReasonerLimits.MaxDepth)
+                messages.Add(new ValidationMessage(where, $"nests deeper than {ReasonerLimits.MaxDepth} reasoners. Flatten the choices."));
             else if (option.AuthoredChildAsset == null)
-                Check(child, where + "/", above, messages);
+                Check(child, where + AgentMemory.PathSeparator, above, messages);
         }
 
-        private static string Above(string path) => path.TrimEnd('/');
+        /** <summary>Whether subjects are asked by action here: they never are under Option First.</summary> */
+        private static bool AsksByAction(IAuthoredReasoner reasoner) =>
+            reasoner.Order != ChoiceOrder.OptionFirst && reasoner.AuthoredActionSubjects.IsSet;
+
+        private static string Above(string path) => path.TrimEnd(AgentMemory.PathSeparator[0]);
 
         private static string Name(IAuthoredOption option) =>
             string.IsNullOrEmpty(option.Label) ? "Unnamed option" : option.Label;

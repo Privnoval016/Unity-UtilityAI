@@ -29,7 +29,7 @@ namespace UtilityAI
         [SerializeReference, SubclassPicker, Tooltip("What each subject is worth. Empty: all equal.")]
         private ISubjectWeight<TContext, TSubject> subjectWeight;
 
-        [SerializeReference, SubclassPicker, Tooltip("Subjects by action, for options with no Subjects of their own.")]
+        [SerializeReference, SubclassPicker, Tooltip("Subjects by action, for options with no Subjects of their own. Not asked under Option First.")]
         private IActionSubjects<TContext, TAction, TSubject> actionSubjects;
 
         #endregion
@@ -72,6 +72,8 @@ namespace UtilityAI
         IReadOnlyList<IAuthoredOption> IAuthoredReasoner.AuthoredOptions => Options;
 
         IReadOnlyList<AuthoredPart> IAuthoredReasoner.AuthoredSources => AuthoredPart.All(Sources);
+
+        Type IAuthoredReasoner.AuthoredSourceType => typeof(IOptionSource<TContext, TAction, TSubject>);
 
         AuthoredPart IAuthoredReasoner.AuthoredSubjectWeight => new(subjectWeight);
 

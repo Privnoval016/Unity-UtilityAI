@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace UtilityAI.EditorTools
 {
     /** <summary>What one drawer or editor keeps between draws.</summary> */
-    internal sealed class ViewState
+    public sealed class ViewState
     {
         #region Private Fields
 
@@ -25,17 +25,20 @@ namespace UtilityAI.EditorTools
         #region Properties
 
         /** <summary>The width last drawn at; 0 before the first draw.</summary> */
-        public float Width { get; set; }
+        internal float Width { get; set; }
+
+        /** <summary>The host's form, while a reasoner is drawn under one.</summary> */
+        internal ReasonerForm Form { get; set; }
 
         /** <summary>The reasoner being drawn; null outside one.</summary> */
-        public ReasonerContext Reasoner { get; set; }
+        internal ReasonerContext Reasoner { get; set; }
 
         #endregion
 
         #region Public API
 
         /** <summary>The cached value for a property, made again after any change to its object.</summary> */
-        public T Cached<T>(SerializedProperty property, string kind, Func<T> make)
+        internal T Cached<T>(SerializedProperty property, string kind, Func<T> make)
         {
             var target = property.serializedObject.targetObject;
             var version = EditorUtility.GetDirtyCount(target) + _undos;
@@ -47,14 +50,14 @@ namespace UtilityAI.EditorTools
         }
 
         /** <summary>A section that is not serialized: as the user left it, else as given.</summary> */
-        public bool IsOpen(SerializedProperty property, string kind, bool byDefault) =>
+        internal bool IsOpen(SerializedProperty property, string kind, bool byDefault) =>
             _folds.TryGetValue(Key(property, kind), out var open) ? open : byDefault;
 
         /** <summary>Keeps how the user left a section.</summary> */
-        public void SetOpen(SerializedProperty property, string kind, bool open) => _folds[Key(property, kind)] = open;
+        internal void SetOpen(SerializedProperty property, string kind, bool open) => _folds[Key(property, kind)] = open;
 
         /** <summary>Unfolds a property the first time it is seen, leaving it to the user after.</summary> */
-        public void StartOpen(SerializedProperty property)
+        internal void StartOpen(SerializedProperty property)
         {
             if (_seeded.Add(Key(property, string.Empty))) property.isExpanded = true;
         }

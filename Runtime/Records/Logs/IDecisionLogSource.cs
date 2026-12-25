@@ -13,5 +13,8 @@ namespace UtilityAI
 
         /** <summary>The object to point at, or null.</summary> */
         Object Target { get; }
+
+        /** <summary>A line shown under the name where its decisions are read; null or empty for none.</summary> */
+        string Description => null;
     }
 }

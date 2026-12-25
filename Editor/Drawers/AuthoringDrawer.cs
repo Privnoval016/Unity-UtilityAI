@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace UtilityAI.EditorTools
 {
-    /** <summary>A property drawer whose height and drawing come from one pass.</summary> */
+    /**
+     * <summary>A property drawer whose height and drawing come from one pass: override <see cref="Paint"/> and lay rows
+     * on the painter.</summary>
+     */
     public abstract class AuthoringDrawer : PropertyDrawer
     {
         #region Private Fields
@@ -51,7 +54,8 @@ namespace UtilityAI.EditorTools
 
         #region Helpers
 
-        internal abstract void Paint(Painter painter, SerializedProperty property);
+        /** <summary>Lays the property's rows; run to measure and to draw.</summary> */
+        protected abstract void Paint(Painter painter, SerializedProperty property);
 
         #endregion
     }

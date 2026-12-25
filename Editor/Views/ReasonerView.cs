@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEngine;
 
@@ -19,13 +20,11 @@ namespace UtilityAI.EditorTools
             var outer = painter.State.Reasoner;
             painter.State.Reasoner = context;
 
-            ListView.Draw(painter, options, FieldView.Label(options), OptionView.Draw,
-                reset: ListEditing.ResetOption, copied: ListEditing.NewId);
-            painter.Space(Painter.SectionGap);
-            var sources = reasoner.FindPropertyRelative("sources");
-            ListView.Draw(painter, sources, FieldView.Label(sources), FieldView.Entry,
-                entry => EntryTitles.Part(new AuthoredPart(entry.managedReferenceValue)));
-            Selection(painter, reasoner.FindPropertyRelative("selection"));
+            if (painter.Shows(options.name))
+                ListView.Draw(painter, options, painter.Named(options), OptionView.Draw,
+                    reset: Added(painter.State.Form), copied: ListEditing.NewId);
+            Sources(painter, reasoner.FindPropertyRelative("sources"), model);
+            if (painter.Shows("selection")) Selection(painter, reasoner.FindPropertyRelative("selection"));
             FieldView.Named(painter, reasoner, "order");
             if (FieldModes.ShowsSubjectWeight(context.Order, ReasonerValidation.HasSubjects(model)))
                 FieldView.Named(painter, reasoner, "subjectWeight");
@@ -71,11 +70,31 @@ namespace UtilityAI.EditorTools
             painter.Space(Painter.SectionGap);
         }
 
+        private static Action<SerializedProperty> Added(ReasonerForm form)
+        {
+            var make = form?.NewAction;
+            if (make == null) return ListEditing.ResetOption;
+            return option =>
+            {
+                ListEditing.ResetOption(option);
+                option.FindPropertyRelative("action").managedReferenceValue = make();
+            };
+        }
+
+        private static void Sources(Painter painter, SerializedProperty sources, IAuthoredReasoner model)
+        {
+            if (!painter.Shows(sources.name)) return;
+            if (sources.arraySize == 0 && model != null && !Pickable.Reference(model.AuthoredSourceType)) return;
+            painter.Space(Painter.SectionGap);
+            ListView.Draw(painter, sources, painter.Named(sources), FieldView.Entry,
+                entry => EntryTitles.Part(new AuthoredPart(entry.managedReferenceValue)));
+        }
+
         private static void Selection(Painter painter, SerializedProperty selection)
         {
             painter.Header("Selection");
             var within = selection.FindPropertyRelative("withinTier");
-            FieldView.Draw(painter, within);
+            FieldView.Named(painter, selection, "withinTier");
             var mode = (WithinTier)within.enumValueIndex;
             if (FieldModes.ShowsBestShare(mode)) FieldView.Named(painter, selection, "bestShare");
             if (FieldModes.ShowsTopN(mode)) FieldView.Named(painter, selection, "topN");
@@ -84,6 +103,10 @@ namespace UtilityAI.EditorTools
 
         private static void Advanced(Painter painter, SerializedProperty reasoner, ReasonerContext context)
         {
+            var bySubject = reasoner.FindPropertyRelative("actionSubjects");
+            var acts = context.Order != ChoiceOrder.OptionFirst || bySubject.managedReferenceValue != null;
+            if (!acts || !painter.Shows(bySubject.name) || !Pickable.Offers(bySubject)) return;
+
             var open = painter.State.IsOpen(reasoner, "advanced", context.SubjectsByAction);
             painter.Space(Painter.SectionGap);
             var row = painter.Line();

@@ -20,6 +20,9 @@ namespace UtilityAI.EditorTools.Tests
         /** <summary>Its object, or null.</summary> */
         public Object Target { get; set; }
 
+        /** <summary>Its line, or null.</summary> */
+        public string Description { get; set; }
+
         #endregion
 
         #region Public API

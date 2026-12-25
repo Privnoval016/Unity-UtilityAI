@@ -72,8 +72,10 @@ namespace UtilityAI.EditorTools
             var asset = option.FindPropertyRelative("childAsset");
             if (child.managedReferenceValue == null && asset.objectReferenceValue == null)
                 FieldView.Named(painter, option, "action");
-            FieldView.Draw(painter, child);
-            FieldView.Draw(painter, asset);
+            FieldView.Named(painter, option, "child");
+            var model = painter.State.Cached(option, "model", () => AuthoredModel.Of<IAuthoredOption>(option));
+            if (asset.objectReferenceValue != null || model == null || Pickable.Asset(model.AuthoredChildAssetType))
+                FieldView.Named(painter, option, "childAsset");
         }
 
         private static void When(Painter painter, SerializedProperty option)
@@ -82,7 +84,8 @@ namespace UtilityAI.EditorTools
             FieldView.Named(painter, option, "gate");
             FieldView.Named(painter, option, "tier");
             var boosts = option.FindPropertyRelative("tierBoosts");
-            ListView.Draw(painter, boosts, FieldView.Label(boosts),
+            if (painter.Shows(boosts.name))
+                ListView.Draw(painter, boosts, painter.Named(boosts),
                 (rows, boost) => FieldView.Children(rows, boost, FieldNames.Boost),
                 boost => EntryTitles.Boost(
                     new AuthoredPart(boost.FindPropertyRelative("condition").managedReferenceValue),
@@ -100,8 +103,9 @@ namespace UtilityAI.EditorTools
             painter.Header("Weight and considerations");
             FieldView.Named(painter, option, "weight");
             var considerations = option.FindPropertyRelative("considerations");
-            ListView.Draw(painter, considerations, FieldView.Label(considerations), FieldView.Entry,
-                entry => EntryTitles.Consideration(new AuthoredPart(entry.managedReferenceValue)));
+            if (painter.Shows(considerations.name))
+                ListView.Draw(painter, considerations, painter.Named(considerations), FieldView.Entry,
+                    entry => EntryTitles.Consideration(new AuthoredPart(entry.managedReferenceValue)));
         }
 
         private static void Limits(Painter painter, SerializedProperty limits)
@@ -118,8 +122,11 @@ namespace UtilityAI.EditorTools
             Ids(painter, limits.FindPropertyRelative("neverAfter"));
         }
 
-        private static void Ids(Painter painter, SerializedProperty ids) =>
-            ListView.Draw(painter, ids, FieldView.Label(ids), Id, reset: added => added.stringValue = string.Empty);
+        private static void Ids(Painter painter, SerializedProperty ids)
+        {
+            if (painter.Shows(ids.name))
+                ListView.Draw(painter, ids, painter.Named(ids), Id, reset: added => added.stringValue = string.Empty);
+        }
 
         private static void Id(Painter painter, SerializedProperty id)
         {
@@ -159,9 +166,9 @@ namespace UtilityAI.EditorTools
             var subjects = option.FindPropertyRelative("subjects");
             var worth = option.FindPropertyRelative("subjectWeight");
             var step = option.FindPropertyRelative("subjectStep");
-            var opens = FieldModes.OpensAdvanced(option.FindPropertyRelative("commitTime").floatValue,
-                subjects.managedReferenceValue != null, worth.managedReferenceValue != null, step.enumValueIndex != 0,
-                messages.Exists(message => message.Advanced));
+            var held = painter.Shows("commitTime") ? option.FindPropertyRelative("commitTime").floatValue : 0f;
+            var opens = FieldModes.OpensAdvanced(held, subjects.managedReferenceValue != null,
+                worth.managedReferenceValue != null, step.enumValueIndex != 0, messages.Exists(message => message.Advanced));
             var open = painter.State.IsOpen(option, "advanced", opens);
 
             painter.Space(Painter.SectionGap);
@@ -179,9 +186,10 @@ namespace UtilityAI.EditorTools
             painter.Indent();
             using (new EditorGUI.DisabledScope(true)) FieldView.Named(painter, option, "id");
             FieldView.Named(painter, option, "commitTime");
-            FieldView.Draw(painter, subjects);
-            if (takes) FieldView.Draw(painter, worth);
-            if (reasoner == null || FieldModes.ShowsSubjectStep(reasoner.Order, takes)) FieldView.Draw(painter, step);
+            FieldView.Named(painter, option, "subjects");
+            if (takes) FieldView.Named(painter, option, "subjectWeight");
+            if (reasoner == null || FieldModes.ShowsSubjectStep(reasoner.Order, takes))
+                FieldView.Named(painter, option, "subjectStep");
             painter.Outdent();
         }
 

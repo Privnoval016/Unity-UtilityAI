@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UtilityAI
@@ -10,6 +11,9 @@ namespace UtilityAI
 
         /** <summary>The option sources; entries may be null.</summary> */
         IReadOnlyList<AuthoredPart> AuthoredSources { get; }
+
+        /** <summary>What an option source of this reasoner is.</summary> */
+        Type AuthoredSourceType { get; }
 
         /** <summary>The reasoner's subject worth.</summary> */
         AuthoredPart AuthoredSubjectWeight { get; }

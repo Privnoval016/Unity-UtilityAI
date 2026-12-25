@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UtilityAI.Tests;
@@ -10,6 +11,7 @@ namespace UtilityAI.EditorTools.Tests
         #region Private Fields
 
         private MadeAgent _agent;
+        private List<IDecisionLogSource> _others;
         private UtilityAIWindow _window;
 
         #endregion
@@ -22,6 +24,8 @@ namespace UtilityAI.EditorTools.Tests
             _agent = new MadeAgent("zz smoke agent");
             Probe.Reasoner(Probe.Option("one"), Probe.Option("two"), Probe.Option("three", 0f))
                 .Decide(new ProbeContext(), _agent.Memory, new ScriptedRandom(0f));
+            _others = new List<IDecisionLogSource>(DecisionLogRegistry.Sources);
+            foreach (var other in _others) DecisionLogRegistry.Unregister(other);
             DecisionLogRegistry.Register(_agent);
             _window = ScriptableObject.CreateInstance<UtilityAIWindow>();
         }
@@ -31,12 +35,13 @@ namespace UtilityAI.EditorTools.Tests
         {
             _window.Close();
             DecisionLogRegistry.Unregister(_agent);
+            foreach (var other in _others) DecisionLogRegistry.Register(other);
         }
 
         [Test]
         public void TheWindow_DrawsARowForEachCandidate()
         {
-            Assume.That(DecisionLogRegistry.Sources, Has.Count.EqualTo(1), "Only the made agent is registered.");
+            Assert.That(DecisionLogRegistry.Sources, Has.Count.EqualTo(1), "Only the made agent is registered.");
             _window.ShowUtility();
             _window.position = new Rect(100f, 100f, 720f, 500f);
             _window.Refresh();

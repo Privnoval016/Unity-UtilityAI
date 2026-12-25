@@ -9,7 +9,8 @@ namespace UtilityAI
      */
     public sealed class AgentMemory
     {
-        private const string PathSeparator = "/";
+        /** <summary>Joins a parent's id to a nested option's.</summary> */
+        public const string PathSeparator = "/";
 
         /** <summary>One option's history, as stamps on the commit counter and the clock.</summary> */
         private sealed class State

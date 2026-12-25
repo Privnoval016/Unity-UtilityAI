@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace UtilityAI.EditorTools
 {
@@ -27,10 +28,14 @@ namespace UtilityAI.EditorTools
             }
         }
 
+        /** <summary>The object as a reasoner asset, or null.</summary> */
+        public static IAuthoredReasonerAsset Of(Object target) =>
+            new AuthoredPart(target).Capability<IAuthoredReasonerAsset>();
+
         /** <summary>The findings of one asset, missing types among them.</summary> */
         public static List<ValidationMessage> Validate(ScriptableObject asset)
         {
-            var held = new AuthoredPart(asset).Capability<IAuthoredReasonerAsset>();
+            var held = Of(asset);
             var messages = ReasonerValidation.Validate(held?.AuthoredReasoner);
             if (SerializationUtility.HasManagedReferencesWithMissingTypes(asset))
                 messages.Insert(0, new ValidationMessage(string.Empty, MissingTypes));

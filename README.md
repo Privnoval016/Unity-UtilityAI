@@ -72,6 +72,7 @@ public sealed class GuardReasonerAsset : ReasonerAsset<Guard, GuardAction, NoSub
 
 ## The rules
 
+- **A value through a curve** in your own code: `curve.At(value, min, max)`.
 - **Weight** is base x every consideration x modifiers x inertia. A value that is not a number drops the candidate;
   negatives count as 0; 0 is never chosen. Many factors shrink a weight.
 - **Draws** happen only between two or more, in a fixed order: subject, option, then the nested choice. The same
@@ -83,14 +84,14 @@ public sealed class GuardReasonerAsset : ReasonerAsset<Guard, GuardAction, NoSub
   odds as Option First with every subject step Proportional, and records the subject table. Adding a subject no better
   than the best never changes the odds between options.
 - **Action Subjects** (reasoner, Advanced) is asked only for an option with an action, no `Subjects` of its own and no
-  child. False: the option takes no subject. True with none listed: it is dropped. Its `Worth` is the row's worth for a
+  child, and never under Option First (a nested reasoner goes by its own order). False: the option takes no subject. True with none listed: it is dropped. Its `Worth` is the row's worth for a
   subject unless the option has a subject weight; the Subject First roll still uses the reasoner's.
 - **Limits** (uses per memory, cooldown in commits or seconds, most in a row, only after, never after) are judged
   against what was committed. Every commit advances the counter, doing nothing too. The running action is exempt.
 - **Lasting actions:** `Begin` makes a decision's action the running one and `End` closes it. Its commit time holds it
   against its own tier, not a higher one. Memory keeps the option, not its subject.
 - **Nesting:** an option's child is another reasoner, inline or an asset. The parent is usable only if the child is.
-  Ids join as `parent/child`; at most eight deep; a reasoner reaching itself is dropped and reported.
+  Ids join as `parent/child`; at most `ReasonerLimits.MaxDepth` deep; a reasoner reaching itself is dropped and reported.
 - **The fallback** ignores gates, limits and weight. A modifier that disables it is obeyed.
 - **Ids** are how memory and limits know an option. The Inspector assigns them and gives a copy a new one. Code sets
   its own; renaming a label changes nothing, changing an id forgets its history.
@@ -134,19 +135,22 @@ affects every generic consideration and reading closed over it: rename with care
 
 - **Options** fold to one line (name, action, tier, weight, gate). Unfolded: When, Weight and considerations, Limits,
   Advanced. Add, duplicate (with a new id), move and remove are on each entry. A field that does nothing under the
-  current settings is hidden, and a section holding something set starts open.
+  current settings, or a picker with no type to offer, is hidden, and a section holding something set starts open.
+- **A host's own drawer** derives from `AuthoringDrawer` and lays rows on its `Painter`; `painter.Reasoner(property,
+  form)` draws a reasoner under a `ReasonerForm` that hides and renames fields, filters the type menus (`Offers`)
+  and gives a new option its action (`NewAction`).
 - **Considerations** preview their curve over the reading's range.
 - **Validation** shows inline, and *Tools > Privnoval > Utility AI > Validate Reasoner Assets* logs one line per
   finding in every reasoner asset. `ReasonerValidation.Validate` does the same for a test.
 - **Decision window** (*Tools > Privnoval > Utility AI > Decisions Window*): register an agent to see it.
 
 ```csharp
-public sealed class GuardBrain : IDecisionLogSource, IDescribedLogSource
+public sealed class GuardBrain : IDecisionLogSource
 {
     public string Name => "Guard";
     public DecisionLog Log => _memory.Log;
     public UnityEngine.Object Target => _body;          // for the ping button; may be null
-    public string Description => "Seed " + _seed;       // optional: IDescribedLogSource
+    public string Description => "Seed " + _seed;       // optional
 }
 
 DecisionLogRegistry.Register(brain);                    // and Unregister when it goes

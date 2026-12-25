@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UtilityAI
@@ -5,6 +6,9 @@ namespace UtilityAI
     /** <summary>An option as authored, for tools that don't know its type arguments.</summary> */
     public interface IAuthoredOption
     {
+        /** <summary>What a child asset of this option is.</summary> */
+        Type AuthoredChildAssetType { get; }
+
         /** <summary>The stable key.</summary> */
         string Id { get; }
 

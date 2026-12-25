@@ -8,7 +8,7 @@ namespace UtilityAI.EditorTools
     {
         #region Helpers
 
-        internal override void Paint(Painter painter, SerializedProperty property) => OptionView.Draw(painter, property);
+        protected override void Paint(Painter painter, SerializedProperty property) => OptionView.Draw(painter, property);
 
         #endregion
     }

@@ -61,6 +61,10 @@ namespace UtilityAI.EditorTools.Tests
             Assert.That(added.Gate, Is.Null);
             Assert.That(added.Action, Is.Null);
             Assert.That(added.Considerations, Is.Empty);
+            Assert.That(added.TierBoosts, Is.Empty);
+            Assert.That(added.Tier, Is.Zero);
+            Assert.That(added.IsFallback, Is.False);
+            Assert.That(added.Child, Is.Null);
         }
 
         [Test]

@@ -26,6 +26,13 @@ namespace UtilityAI.EditorTools
             return now;
         }
 
+        /** <summary>A row with nothing to open, its text where a foldout's would be.</summary> */
+        public static void Leaf(Rect row, string text, bool bold = false)
+        {
+            var offset = EditorGUIUtility.hierarchyMode ? 0f : ArrowWidth;
+            Text(new Rect(row.x + offset, row.y, Mathf.Max(0f, row.width - offset), row.height), text, bold);
+        }
+
         /** <summary>One line of text, trimmed to its place.</summary> */
         public static void Text(Rect place, string text, bool bold = false, GUIStyle basis = null)
         {

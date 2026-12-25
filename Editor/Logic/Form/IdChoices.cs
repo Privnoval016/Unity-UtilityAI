@@ -5,8 +5,6 @@ namespace UtilityAI.EditorTools
     /** <summary>The option ids a reasoner's limits can name: its own, then nested ones by path.</summary> */
     public static class IdChoices
     {
-        private const int MaxDepth = 8;
-
         #region Public API
 
         /** <summary>Every nameable id, in option order.</summary> */
@@ -34,7 +32,7 @@ namespace UtilityAI.EditorTools
         private static void Add(IAuthoredReasoner reasoner, string idPath, string labelPath, int depth,
             List<IdChoice> choices)
         {
-            if (reasoner == null || depth > MaxDepth) return;
+            if (reasoner == null || depth > ReasonerLimits.MaxDepth) return;
             var options = reasoner.AuthoredOptions;
             for (var i = 0; i < options.Count; i++)
             {
@@ -43,7 +41,7 @@ namespace UtilityAI.EditorTools
                 var id = idPath + option.Id;
                 var label = labelPath + MenuText.Safe(option.Label);
                 choices.Add(new IdChoice(id, label));
-                Add(option.AuthoredChildAsset ?? option.AuthoredChild, id + "/", label + "/", depth + 1, choices);
+                Add(option.AuthoredChildAsset ?? option.AuthoredChild, id + AgentMemory.PathSeparator, label + AgentMemory.PathSeparator, depth + 1, choices);
             }
         }
 

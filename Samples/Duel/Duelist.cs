@@ -6,7 +6,7 @@ namespace UtilityAI.Samples
      * <summary>An agent acting in rounds. An opener sits a tier up and is used once; after it, the rival is rolled first
      * (by threat) and then what to do to them. It names its seed, so a logged duel can be played again.</summary>
      */
-    public sealed class Duelist : IDecisionLogSource, IDescribedLogSource
+    public sealed class Duelist : IDecisionLogSource
     {
         #region Private Fields
 

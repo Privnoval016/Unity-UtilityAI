@@ -82,6 +82,7 @@ namespace UtilityAI.Tests
             var copy = ScriptableObject.CreateInstance<ProbeTargetsAsset>();
             try
             {
+                original.Reasoner.Order = ChoiceOrder.Together;
                 original.Reasoner.ActionSubjects = new RowSubjects("self", new ProbeSubject("d", 1f, 2f));
                 original.Reasoner.Options.Add(Targets.Option("row"));
 

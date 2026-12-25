@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Extensions.Testing;
 using NUnit.Framework;
 
 namespace UtilityAI.Tests
@@ -207,6 +209,44 @@ namespace UtilityAI.Tests
             Assert.That(without.OptionId, Is.EqualTo("plain"), "Without the condition the tiers are level.");
             Assert.That(with.OptionId, Is.EqualTo("boosted"), "The boost raises the tier while it holds.");
             Assert.That(Probe.Judged(memory, "boosted").TierBoost, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ForcingADisabledOption_DoesNothing()
+        {
+            var reasoner = Probe.Reasoner(Probe.Option("a"), Probe.Option("b"));
+            var settings = new DecisionSettings<ProbeContext, ProbeAction>();
+            settings.Modifiers.Add(new Change("a", OptionModification.Force));
+            settings.Modifiers.Add(new Change("a", OptionModification.Disable));
+            var memory = Probe.Memory();
+
+            var decision = reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom(), settings);
+
+            Assert.That(Probe.Judged(memory, "a").Drop, Is.EqualTo(DropReason.Disabled));
+            Assert.That(decision.OptionId, Is.EqualTo("b"));
+        }
+
+        [Test]
+        public void TwoHugeWeights_SplitEvenly()
+        {
+            var reasoner = Probe.Reasoner(Probe.Option("a", float.MaxValue), Probe.Option("b", float.MaxValue));
+            var memory = Probe.Memory();
+
+            reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom(0f));
+
+            Assert.That(Probe.Judged(memory, "a").Odds, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(Probe.Judged(memory, "b").Odds, Is.EqualTo(0.5f).Within(1e-5f));
+        }
+
+        [Test]
+        public void OfTwoFallbacks_TheFirstIsUsed()
+        {
+            var reasoner = Probe.Reasoner(Probe.Fallback("first"), Probe.Fallback("second"));
+            var memory = Probe.Memory();
+
+            using (ExpectedLogs.Warning(new Regex("more than one fallback")))
+                Assert.That(reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom()).OptionId,
+                    Is.EqualTo("first"));
         }
 
         #endregion

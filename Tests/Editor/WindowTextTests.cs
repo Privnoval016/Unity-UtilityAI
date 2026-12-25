@@ -102,7 +102,7 @@ namespace UtilityAI.EditorTools.Tests
         [Test]
         public void ASourcesLine_IsReadAndCopied_AndAbsentWithoutOne()
         {
-            var agents = new[] { new DescribedAgent("a", "Seed 1234"), new MadeAgent("b") };
+            var agents = new[] { new MadeAgent("a") { Description = "Seed 1234" }, new MadeAgent("b") };
 
             var taken = AgentCapture.Take(agents, null);
 

@@ -4,7 +4,7 @@ namespace UtilityAI
 {
     /**
      * <summary>Optional on a reasoner: the subjects an option takes because of its action, for options with no subject
-     * source of their own. The same situation must list the same subjects in the same order; equal ones are merged and
+     * source of their own. Asked only where the reasoner chooses by subject (not Option First). The same situation must list the same subjects in the same order; equal ones are merged and
      * null ones skipped.</summary>
      */
     public interface IActionSubjects<in TContext, in TAction, TSubject> where TAction : class

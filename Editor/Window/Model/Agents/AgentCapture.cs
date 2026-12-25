@@ -35,7 +35,7 @@ namespace UtilityAI.EditorTools
             var name = gone && held != null ? held.Name : source.Name;
             var description = gone && held != null
                 ? held.Description
-                : new AuthoredPart(source).Capability<IDescribedLogSource>()?.Description;
+                : source.Description;
             var log = source.Log;
             var records = new List<DecisionRecord>(log.Count);
             for (var age = 0; age < log.Count; age++) records.Add(Kept(held, log[age].Number) ?? log[age].Copy());

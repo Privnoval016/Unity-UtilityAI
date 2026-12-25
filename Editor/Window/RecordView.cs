@@ -117,7 +117,8 @@ namespace UtilityAI.EditorTools
             name.x += indent - Indentation;
             name.width = Mathf.Max(0f, name.width - (indent - Indentation));
 
-            var open = Fold(record, row.Index, false, name, row.Name, row.Chosen);
+            var open = row.Expandable && Fold(record, row.Index, false, name, row.Name, row.Chosen);
+            if (!row.Expandable) ClippedFoldout.Leaf(name, row.Name, row.Chosen);
             GUI.Label(tier, row.Tier);
             GUI.Label(weight, row.Weight);
             GUI.Label(odds, row.Odds);

@@ -93,20 +93,18 @@ namespace UtilityAI
             }
 
             var value = reading.Read(context, history);
-            if (float.IsNaN(value)) return value;
-            var position = Position(value);
-            return Mathf.Clamp01(curve?.Evaluate(position) ?? position);
+            if (!float.IsNaN(value)) WarnRange();
+            return curve.At(value, min, max);
         }
 
         #endregion
 
         #region Helpers
 
-        private float Position(float value)
+        private void WarnRange()
         {
             if (min > max) Warn(ref _warnedBackwards, "UtilityAI: a consideration's range is backwards; it is swapped.");
             if (min == max) Warn(ref _warnedNoWidth, "UtilityAI: a consideration's range has no width; it is a step.");
-            return RangePosition.Of(value, min, max);
         }
 
         private static void Warn(ref bool warned, string message)

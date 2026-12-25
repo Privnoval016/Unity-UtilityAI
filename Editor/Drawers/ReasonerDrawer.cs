@@ -8,10 +8,10 @@ namespace UtilityAI.EditorTools
     {
         #region Helpers
 
-        internal override void Paint(Painter painter, SerializedProperty property)
+        protected override void Paint(Painter painter, SerializedProperty property)
         {
             if (property.depth == 0
-                && new AuthoredPart(property.serializedObject.targetObject).Capability<IAuthoredReasonerAsset>() != null)
+                && ReasonerAssets.Of(property.serializedObject.targetObject) != null)
                 painter.State.StartOpen(property);
 
             var row = painter.Line();

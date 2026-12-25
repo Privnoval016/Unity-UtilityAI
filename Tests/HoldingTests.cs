@@ -104,6 +104,23 @@ namespace UtilityAI.Tests
             Assert.That(after.OptionId, Is.EqualTo("peer"), "Control: free once the time passes.");
         }
 
+        [Test]
+        public void Inertia_IsOnARunningOption_AndNotOnAForcedOne()
+        {
+            var reasoner = Probe.Reasoner(Probe.Option("a"), Probe.Option("b"));
+            reasoner.Selection.Inertia = 2f;
+            var memory = Probe.Memory();
+            memory.Begin(Probe.Reasoner(Probe.Option("a")).Decide(new ProbeContext(), memory, new ScriptedRandom()));
+
+            reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom(0f));
+            Assert.That(Probe.Judged(memory, "a").Inertia, Is.EqualTo(2f), "Control: running, it leans.");
+
+            var settings = new DecisionSettings<ProbeContext, ProbeAction>();
+            settings.Modifiers.Add(new Change("a", OptionModification.Force));
+            reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom(), settings);
+            Assert.That(Probe.Judged(memory, "a").Inertia, Is.EqualTo(1f));
+        }
+
         #endregion
     }
 }

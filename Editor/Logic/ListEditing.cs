@@ -55,28 +55,11 @@ namespace UtilityAI.EditorTools
             option.FindPropertyRelative("id").stringValue = Guid.NewGuid().ToString("N");
         }
 
-        /** <summary>Makes an entry a new, empty option of weight 1 with its own id.</summary> */
+        /** <summary>Makes an entry a new option, as constructed, with its own id.</summary> */
         public static void ResetOption(SerializedProperty option)
         {
+            option.boxedValue = Activator.CreateInstance(option.boxedValue.GetType());
             NewId(option);
-            option.FindPropertyRelative("label").stringValue = string.Empty;
-            option.FindPropertyRelative("tier").intValue = 0;
-            option.FindPropertyRelative("weight").floatValue = 1f;
-            option.FindPropertyRelative("commitTime").floatValue = 0f;
-            option.FindPropertyRelative("isFallback").boolValue = false;
-            option.FindPropertyRelative("subjectStep").enumValueIndex = 0;
-            option.FindPropertyRelative("childAsset").objectReferenceValue = null;
-            foreach (var name in new[] { "gate", "action", "child", "subjects", "subjectWeight" })
-                option.FindPropertyRelative(name).managedReferenceValue = null;
-            option.FindPropertyRelative("tierBoosts").ClearArray();
-            option.FindPropertyRelative("considerations").ClearArray();
-            var limits = option.FindPropertyRelative("limits");
-            foreach (var name in new[] { "perLifetime", "cooldownCommits", "mostInARow" })
-                limits.FindPropertyRelative(name).intValue = 0;
-            limits.FindPropertyRelative("cooldownSeconds").floatValue = 0f;
-            limits.FindPropertyRelative("cooldownFrom").enumValueIndex = 0;
-            limits.FindPropertyRelative("onlyAfter").ClearArray();
-            limits.FindPropertyRelative("neverAfter").ClearArray();
         }
 
         #endregion

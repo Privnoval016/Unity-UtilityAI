@@ -118,6 +118,8 @@ namespace UtilityAI
         /** <summary>The shared nested reasoner asset, or null.</summary> */
         public ReasonerAsset<TContext, TAction, TSubject> ChildAsset { get => childAsset; set => childAsset = value; }
 
+        Type IAuthoredOption.AuthoredChildAssetType => typeof(ReasonerAsset<TContext, TAction, TSubject>);
+
         AuthoredPart IAuthoredOption.AuthoredGate => new(gate);
 
         AuthoredPart IAuthoredOption.AuthoredAction => new(action);

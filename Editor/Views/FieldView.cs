@@ -24,9 +24,16 @@ namespace UtilityAI.EditorTools
             else Leaf(painter, property, name, zero);
         }
 
-        /** <summary>Draws a child of a property by name, with the name and zero note an option's fields have.</summary> */
-        public static void Named(Painter painter, SerializedProperty parent, string name) =>
-            Draw(painter, parent.FindPropertyRelative(name), FieldNames.Option(name), FieldModes.ZeroText(name));
+        /**
+         * <summary>Draws a field of a reasoner, option or its limits, unless the host's form leaves it out, under the
+         * form's name and with its zero note.</summary>
+         */
+        public static void Named(Painter painter, SerializedProperty parent, string name)
+        {
+            if (!painter.Shows(name)) return;
+            var property = parent.FindPropertyRelative(name);
+            Draw(painter, property, painter.Named(property).text, FieldModes.ZeroText(name));
+        }
 
         /** <summary>Draws each visible child, renamed where asked.</summary> */
         public static void Children(Painter painter, SerializedProperty property, Func<string, string> rename = null)
@@ -57,6 +64,19 @@ namespace UtilityAI.EditorTools
             var row = painter.Line();
             if (painter.Drawing) Menu(painter, row, property, new GUIContent("Type"), false);
             if (property.managedReferenceValue != null) Body(painter, property);
+        }
+
+        /**
+         * <summary>A reference's row, unless it is empty with no type to pick. Returns whether its fields are to be
+         * drawn.</summary>
+         */
+        public static bool Row(Painter painter, SerializedProperty property, GUIContent content)
+        {
+            if (!Pickable.Offers(property)) return false;
+            var hasBody = HasBody(property);
+            var row = painter.Line();
+            if (painter.Drawing) Menu(painter, row, property, content, hasBody);
+            return hasBody && property.isExpanded;
         }
 
         /** <summary>A property's name and tooltip.</summary> */
@@ -104,10 +124,7 @@ namespace UtilityAI.EditorTools
 
         private static void Reference(Painter painter, SerializedProperty property, string name)
         {
-            var hasBody = HasBody(property);
-            var row = painter.Line();
-            if (painter.Drawing) Menu(painter, row, property, Label(property, name), hasBody);
-            if (!hasBody || !property.isExpanded) return;
+            if (!Row(painter, property, Label(property, name))) return;
             painter.Indent();
             Body(painter, property);
             painter.Outdent();
@@ -121,7 +138,7 @@ namespace UtilityAI.EditorTools
             var menu = new Rect(label.xMax + 2f, row.y, Mathf.Max(0f, row.width - width - 2f), row.height);
             if (folds) property.isExpanded = EditorGUI.Foldout(label, property.isExpanded, content, true);
             else EditorGUI.LabelField(label, content);
-            SubclassMenu.Draw(menu, property, assigned => assigned.isExpanded = true);
+            SubclassMenu.Draw(menu, property, assigned => assigned.isExpanded = true, painter.State.Form?.Offers);
         }
 
         private static bool HasBody(SerializedProperty property)
