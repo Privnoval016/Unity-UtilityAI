@@ -121,8 +121,8 @@ namespace UtilityAI
                 First = frame.Pairs.Count
             };
 
-            if (option.Subjects == null) JudgePair(call, frame, entry, default, false, isFallback);
-            else JudgeSubjects(call, frame, entry, isFallback);
+            if (CollectSubjects(call, frame, ref entry)) JudgeSubjects(call, frame, entry, isFallback);
+            else JudgePair(call, frame, entry, default, false, isFallback);
 
             entry.Count = frame.Pairs.Count - entry.First;
             for (var i = entry.First; isFallback && i < frame.Pairs.Count; i++)
@@ -131,13 +131,29 @@ namespace UtilityAI
             frame.Entries.Add(entry);
         }
 
+        private static bool CollectSubjects(in Call<TContext, TAction, TSubject> call,
+            Frame<TContext, TAction, TSubject> frame, ref Entry<TContext, TAction, TSubject> entry)
+        {
+            var option = entry.Option;
+            var subjects = frame.Collected;
+            subjects.Clear();
+            if (option.Subjects != null)
+            {
+                option.Subjects.Collect(call.Context, subjects);
+                return true;
+            }
+
+            var byAction = frame.Reasoner.ActionSubjects;
+            if (byAction == null || option.Action == null || option.ResolveChild() != null) return false;
+            if (!byAction.Collect(call.Context, option.Action, subjects)) return false;
+            entry.ByAction = byAction;
+            return true;
+        }
+
         private static void JudgeSubjects(in Call<TContext, TAction, TSubject> call,
             Frame<TContext, TAction, TSubject> frame, in Entry<TContext, TAction, TSubject> entry, bool isFallback)
         {
             var subjects = frame.Collected;
-            subjects.Clear();
-            entry.Option.Subjects.Collect(call.Context, subjects);
-
             var judged = false;
             for (var i = 0; i < subjects.Count; i++)
             {
@@ -252,7 +268,7 @@ namespace UtilityAI
             }
 
             if (drop == DropReason.None) drop = Open(call, frame, entry, ref pair);
-            if (drop == DropReason.None && hasSubject) Weigh(call, frame, option, ref pair);
+            if (drop == DropReason.None && hasSubject) Weigh(call, frame, entry, ref pair);
 
             if (pair.Forced && pair.Weight <= 0f) pair.Weight = 1f;
             pair.Drop = drop;
@@ -285,16 +301,19 @@ namespace UtilityAI
             record.BaseTier = entry.Option.Tier;
             record.TierBoost = boost;
             record.BaseWeight = entry.Option.Weight;
+            record.Gate = new AuthoredPart(entry.Option.Gate);
         }
 
         private static void Weigh(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
-            Option<TContext, TAction, TSubject> option, ref Pair<TContext, TAction, TSubject> pair)
+            in Entry<TContext, TAction, TSubject> entry, ref Pair<TContext, TAction, TSubject> pair)
         {
             var shared = frame.Reasoner.SubjectWeight;
             if (shared != null) pair.PoolWorth = Worth(shared.Weigh(call.Context, pair.Subject));
-            pair.Worth = option.SubjectWeight != null
-                ? Worth(option.SubjectWeight.Weigh(call.Context, pair.Subject))
-                : pair.PoolWorth;
+            var option = entry.Option;
+            if (option.SubjectWeight != null) pair.Worth = Worth(option.SubjectWeight.Weigh(call.Context, pair.Subject));
+            else if (entry.ByAction != null)
+                pair.Worth = Worth(entry.ByAction.Worth(call.Context, option.Action, pair.Subject));
+            else pair.Worth = pair.PoolWorth;
         }
 
         private static DropReason Bar(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,

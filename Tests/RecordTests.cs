@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Extensions.Testing;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace UtilityAI.Tests
 {
@@ -55,14 +55,15 @@ namespace UtilityAI.Tests
             var settings = new DecisionSettings<ProbeContext, ProbeAction>();
             settings.Modifiers.Add(new Change("disabled", OptionModification.Disable));
             var seen = new HashSet<DropReason>();
-            LogAssert.Expect(LogType.Warning, new Regex("empty option entry"));
-            LogAssert.Expect(LogType.Warning, new Regex("reaches itself"));
-            LogAssert.Expect(LogType.Warning, new Regex("nest too deep"));
-
-            foreach (var subject in new[] { reasoner, deep })
+            using (ExpectedLogs.Warning(new Regex("empty option entry")))
+            using (ExpectedLogs.Warning(new Regex("reaches itself")))
+            using (ExpectedLogs.Warning(new Regex("nest too deep")))
             {
-                subject.Decide(new ProbeContext(), memory, new ScriptedRandom(), settings);
-                seen.UnionWith(memory.Log[0].Candidates.Select(candidate => candidate.Drop));
+                foreach (var subject in new[] { reasoner, deep })
+                {
+                    subject.Decide(new ProbeContext(), memory, new ScriptedRandom(), settings);
+                    seen.UnionWith(memory.Log[0].Candidates.Select(candidate => candidate.Drop));
+                }
             }
 
             var all = Enum.GetValues(typeof(DropReason)).Cast<DropReason>();
@@ -106,6 +107,21 @@ namespace UtilityAI.Tests
             Assert.That(kept.ChosenId, Is.EqualTo("later"), "The wrapped ring reuses the record.");
             Assert.That(copy.ChosenId, Is.EqualTo("kept"), "A copy is kept.");
             Assert.That(copy.Candidates.Single().OptionId, Is.EqualTo("kept"));
+        }
+
+        [Test]
+        public void ARecordKeepsEachOptionsGate()
+        {
+            var gated = Probe.Option("gated");
+            gated.Gate = new Fact("never");
+            var memory = Probe.Memory();
+
+            Probe.Reasoner(gated, Probe.Option("open")).Decide(new ProbeContext(), memory, new ScriptedRandom());
+
+            var gate = new AuthoredPart(gated.Gate);
+            Assert.That(Probe.Judged(memory, "gated").Gate.SameAs(gate), Is.True);
+            Assert.That(memory.Log[0].Copy().Candidates[0].Gate.SameAs(gate), Is.True, "A copy keeps it.");
+            Assert.That(Probe.Judged(memory, "open").Gate.IsSet, Is.False, "An ungated option has none.");
         }
 
         #endregion

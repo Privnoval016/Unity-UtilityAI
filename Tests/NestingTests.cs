@@ -1,8 +1,8 @@
 using System.Linq;
 using System.Text.RegularExpressions;
+using Extensions.Testing;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace UtilityAI.Tests
 {
@@ -37,9 +37,9 @@ namespace UtilityAI.Tests
             var reasoner = Probe.Reasoner(Probe.Option("sibling"));
             reasoner.Options.Add(Probe.Parent("again", reasoner));
             var memory = Probe.Memory();
-            LogAssert.Expect(LogType.Warning, new Regex("reaches itself"));
-
-            var decision = reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom());
+            Decision<ProbeAction, NoSubject> decision;
+            using (ExpectedLogs.Warning(new Regex("reaches itself")))
+                decision = reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom());
 
             Assert.That(decision.OptionId, Is.EqualTo("sibling"), "The option that reaches back is dropped.");
             Assert.That(Probe.Judged(memory, "again").Drop, Is.EqualTo(DropReason.SelfReference));
@@ -52,9 +52,9 @@ namespace UtilityAI.Tests
             var reasoner = Probe.Reasoner(Probe.Option("leaf"));
             for (var i = 1; i < reasoners; i++) reasoner = Probe.Reasoner(Probe.Parent("level" + i, reasoner));
 
-            if (expected == DecisionKind.Nothing) LogAssert.Expect(LogType.Warning, new Regex("nest too deep"));
-
-            var decision = reasoner.Decide(new ProbeContext(), Probe.Memory(), new ScriptedRandom());
+            Decision<ProbeAction, NoSubject> decision;
+            using (expected == DecisionKind.Nothing ? ExpectedLogs.Warning(new Regex("nest too deep")) : null)
+                decision = reasoner.Decide(new ProbeContext(), Probe.Memory(), new ScriptedRandom());
 
             Assert.That(decision.Kind, Is.EqualTo(expected), $"{reasoners} reasoners deep.");
         }

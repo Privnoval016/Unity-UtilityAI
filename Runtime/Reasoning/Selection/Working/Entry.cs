@@ -9,5 +9,6 @@ namespace UtilityAI
         public int Count;
         public float Mass;
         public int Reaching;
+        public IActionSubjects<TContext, TAction, TSubject> ByAction;
     }
 }

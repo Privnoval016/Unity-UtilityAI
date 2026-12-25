@@ -66,10 +66,35 @@ namespace UtilityAI.EditorTools.Tests
 
             Assert.That(rows.Select(row => row.Name),
                 Is.EqualTo(new[] { "parent", "big", "small", "high", "gated", "low" }));
-            Assert.That(rows.Single(row => row.Name == "gated").Reason, Is.EqualTo("When false"));
+            Assert.That(rows.Single(row => row.Name == "gated").Reason, Is.EqualTo("When false: Fact"), "A gate without a summary is named by its type.");
             Assert.That(rows.Single(row => row.Name == "low").Reason, Is.EqualTo("Lower tier"));
             Assert.That(rows.Single(row => row.Name == "high").Reason, Is.Empty, "Control: in the roll, no reason.");
             Assert.That(rows.Single(row => row.Chosen).Name, Is.EqualTo("small").Or.EqualTo("big"));
+        }
+
+        [Test]
+        public void AFailedGate_IsNamedByItsSummary_AlsoFromACopy()
+        {
+            var agent = new MadeAgent("a");
+            var option = Probe.Option("one");
+            option.Gate = new SummedCondition();
+            Probe.Reasoner(option, Probe.Option("two")).Decide(new ProbeContext(), agent.Memory, new ScriptedRandom());
+
+            var rows = CandidateRows.Of(agent.Log[0].Copy());
+
+            Assert.That(rows.Single(row => row.Name == "one").Reason, Is.EqualTo("When false: Health below a third"));
+        }
+
+        [Test]
+        public void ASourcesLine_IsReadAndCopied_AndAbsentWithoutOne()
+        {
+            var agents = new[] { new DescribedAgent("a", "Seed 1234"), new MadeAgent("b") };
+
+            var taken = AgentCapture.Take(agents, null);
+
+            Assert.That(taken[0].Description, Is.EqualTo("Seed 1234"));
+            Assert.That(taken[1].Description, Is.Null, "Control: a plain source has none.");
+            Assert.That(RecordText.Of("a", taken[0].Records, taken[0].Description), Does.Contain("Seed 1234"));
         }
 
         [Test]

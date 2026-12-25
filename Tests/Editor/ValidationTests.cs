@@ -84,6 +84,19 @@ namespace UtilityAI.EditorTools.Tests
         }
 
         [Test]
+        public void ChoosingBySubjectWithNone_IsFound()
+        {
+            var reasoner = Targets.Reasoner(ChoiceOrder.SubjectFirst, Targets.Option("a"));
+            AssertFound(reasoner, "nothing gives one");
+
+            reasoner.ActionSubjects = new RowSubjects("self");
+            Assert.That(ReasonerValidation.Validate(reasoner), Is.Empty, "Control: subjects by action count.");
+            reasoner.ActionSubjects = null;
+            reasoner.Order = ChoiceOrder.OptionFirst;
+            Assert.That(ReasonerValidation.Validate(reasoner), Is.Empty, "Control: Option First needs none.");
+        }
+
+        [Test]
         public void EmptyParts_AreFound()
         {
             var option = Probe.Option("a");

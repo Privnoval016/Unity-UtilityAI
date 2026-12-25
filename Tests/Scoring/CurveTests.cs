@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
+using Extensions.Testing;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace UtilityAI.Tests
 {
@@ -82,11 +82,11 @@ namespace UtilityAI.Tests
         public void Custom_WithNoKeysReadsAsOneAndWarnsOnce()
         {
             var curve = new CustomCurve(new AnimationCurve());
-            LogAssert.Expect(LogType.Warning, new Regex("no keys"));
+            using var logs = ExpectedLogs.Warning(new Regex("no keys"));
 
             Assert.That(curve.Evaluate(0.2f), Is.EqualTo(1f));
             Assert.That(curve.Evaluate(0.8f), Is.EqualTo(1f));
-            LogAssert.NoUnexpectedReceived();
+            Assert.That(logs.Count, Is.EqualTo(1), "Warned once.");
         }
 
         #endregion

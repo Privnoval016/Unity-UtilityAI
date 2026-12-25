@@ -76,6 +76,30 @@ namespace UtilityAI.Tests
         }
 
         [Test]
+        public void SubjectsByActionSurviveSerialization()
+        {
+            var original = ScriptableObject.CreateInstance<ProbeTargetsAsset>();
+            var copy = ScriptableObject.CreateInstance<ProbeTargetsAsset>();
+            try
+            {
+                original.Reasoner.ActionSubjects = new RowSubjects("self", new ProbeSubject("d", 1f, 2f));
+                original.Reasoner.Options.Add(Targets.Option("row"));
+
+                EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(original), copy);
+
+                var memory = Probe.Memory();
+                copy.Reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom());
+                Assert.That(Probe.Judged(memory, "row").SubjectLabel, Is.EqualTo("d"), "The listed subjects are kept.");
+                Assert.That(Probe.Judged(memory, "row").SubjectWorth, Is.EqualTo(2f), "Their worth is kept.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(original);
+                Object.DestroyImmediate(copy);
+            }
+        }
+
+        [Test]
         public void SubjectPiecesSurviveSerialization()
         {
             var original = ScriptableObject.CreateInstance<ProbeTargetsAsset>();

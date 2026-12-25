@@ -13,5 +13,11 @@ namespace UtilityAI
 
         /** <summary>The reasoner's subject worth.</summary> */
         AuthoredPart AuthoredSubjectWeight { get; }
+
+        /** <summary>The subjects by action.</summary> */
+        AuthoredPart AuthoredActionSubjects { get; }
+
+        /** <summary>Whether the option or its subject is chosen first.</summary> */
+        ChoiceOrder Order { get; }
     }
 }

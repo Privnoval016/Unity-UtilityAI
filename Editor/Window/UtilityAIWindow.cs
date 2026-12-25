@@ -142,7 +142,7 @@ namespace UtilityAI.EditorTools
                     EditorGUIUtility.PingObject(agent.Target);
             using (new EditorGUI.DisabledScope(agent == null))
                 if (GUILayout.Button("Copy all", EditorStyles.toolbarButton))
-                    EditorGUIUtility.systemCopyBuffer = RecordText.Of(name, agent.Records);
+                    EditorGUIUtility.systemCopyBuffer = RecordText.Of(name, agent.Records, agent.Description);
             EditorGUILayout.EndHorizontal();
         }
 
@@ -184,6 +184,8 @@ namespace UtilityAI.EditorTools
         {
             _recordScroll = EditorGUILayout.BeginScrollView(_recordScroll);
             GUILayout.Label(name, EditorStyles.boldLabel);
+            if (!string.IsNullOrEmpty(agent.Description))
+                GUILayout.Label(new GUIContent(agent.Description, agent.Description), EditorStyles.miniLabel);
             var notice = WindowMessage.For(agent);
             if (notice.Length > 0) EditorGUILayout.HelpBox(notice, MessageType.Info);
             for (var i = 0; i < agent.Records.Count; i++) _records.Draw(agent.Records[i], width - 16f);

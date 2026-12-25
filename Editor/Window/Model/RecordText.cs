@@ -9,9 +9,10 @@ namespace UtilityAI.EditorTools
         #region Public API
 
         /** <summary>An agent's records, newest first.</summary> */
-        public static string Of(string agent, IReadOnlyList<DecisionRecord> records)
+        public static string Of(string agent, IReadOnlyList<DecisionRecord> records, string description = null)
         {
             var text = new StringBuilder().Append(agent).Append('\n');
+            if (!string.IsNullOrEmpty(description)) text.Append(description).Append('\n');
             for (var i = 0; i < records.Count; i++) Append(text, records[i]);
             return text.ToString();
         }

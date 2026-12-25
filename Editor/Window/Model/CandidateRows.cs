@@ -52,10 +52,17 @@ namespace UtilityAI.EditorTools
 
         private static string Reason(CandidateRecord candidate, int top)
         {
-            if (candidate.Drop != DropReason.None) return candidate.DropDetail;
+            if (candidate.Drop != DropReason.None) return Dropped(candidate);
             if (candidate.Odds > 0f) return string.Empty;
             if (candidate.IsFallback) return "Fallback, not needed";
             return candidate.Tier < top ? "Lower tier" : "Left out of the roll";
+        }
+
+        private static string Dropped(CandidateRecord candidate)
+        {
+            if (candidate.Drop != DropReason.GateFalse) return candidate.DropDetail;
+            var gate = OptionText.Summary(candidate.Gate);
+            return gate.Length == 0 ? candidate.DropDetail : candidate.DropDetail + ": " + gate;
         }
 
         #endregion

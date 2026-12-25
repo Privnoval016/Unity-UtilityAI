@@ -52,7 +52,7 @@ namespace UtilityAI.EditorTools
                 var where = path + Name(option);
                 CheckId(options, i, where, messages);
                 CheckLimitIds(option, ids, where, messages);
-                CheckShadowed(options, option, where, messages);
+                if (!reasoner.AuthoredActionSubjects.IsSet) CheckShadowed(options, option, where, messages);
                 CheckShared(option, where, shared, holders, messages);
                 CheckOption(option, where, messages);
                 CheckChild(option, where, above, messages);
@@ -84,11 +84,24 @@ namespace UtilityAI.EditorTools
             if (fallbacks == 0 && !ungated && sources.Count == 0)
                 messages.Add(new ValidationMessage(path,
                     "No fallback and nothing ungated, so it can choose nothing. Mark a fallback or clear one gate."));
+            if (reasoner.Order != ChoiceOrder.OptionFirst && !HasSubjects(reasoner))
+                messages.Add(new ValidationMessage(path,
+                    "Its order chooses by subject but nothing gives one. Give options Subjects, set Action Subjects, or use Option First."));
             if (fallbacks > 1)
                 messages.Add(new ValidationMessage(path, "More than one fallback. Clear the flag on all but one."));
             if (options.Count == 1 && sources.Count == 0 && only != null && only.Limits.MostInARow == 1)
                 messages.Add(new ValidationMessage(path + Name(only),
                     "Most In A Row 1 on the only option leaves every other decision empty. Raise it or add an option."));
+        }
+
+        private static bool HasSubjects(IAuthoredReasoner reasoner)
+        {
+            if (reasoner.AuthoredActionSubjects.IsSet || reasoner.AuthoredSources.Count > 0) return true;
+            var options = reasoner.AuthoredOptions;
+            for (var i = 0; i < options.Count; i++)
+                if (options[i] != null && options[i].AuthoredSubjects.IsSet)
+                    return true;
+            return false;
         }
 
         private static void CheckId(IReadOnlyList<IAuthoredOption> options, int index, string where,

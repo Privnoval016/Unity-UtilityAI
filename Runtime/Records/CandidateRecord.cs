@@ -26,6 +26,9 @@ namespace UtilityAI
         /** <summary>Whether it is flagged as the fallback.</summary> */
         public bool IsFallback { get; internal set; }
 
+        /** <summary>The option's gate, held by reference so the reason it failed can be named when read.</summary> */
+        public AuthoredPart Gate { get; internal set; }
+
         /** <summary>The authored tier.</summary> */
         public int BaseTier { get; internal set; }
 
@@ -99,6 +102,7 @@ namespace UtilityAI
             SubjectWorth = 0f;
             Depth = 0;
             IsFallback = false;
+            Gate = default;
             BaseTier = 0;
             TierBoost = 0;
             Tier = 0;
@@ -123,6 +127,7 @@ namespace UtilityAI
             copy.SubjectWorth = SubjectWorth;
             copy.Depth = Depth;
             copy.IsFallback = IsFallback;
+            copy.Gate = Gate;
             copy.BaseTier = BaseTier;
             copy.TierBoost = TierBoost;
             copy.Tier = Tier;

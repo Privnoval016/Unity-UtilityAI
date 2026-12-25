@@ -1,8 +1,8 @@
 using System.Linq;
 using System.Text.RegularExpressions;
+using Extensions.Testing;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace UtilityAI.Tests
 {
@@ -27,12 +27,12 @@ namespace UtilityAI.Tests
         public void ABackwardsRange_IsSwappedAndWarnedOnce()
         {
             var consideration = new CurveConsideration<ProbeContext>(new ConstantReading<ProbeContext>(3f), 6f, 2f);
-            LogAssert.Expect(LogType.Warning, new Regex("backwards"));
+            using var logs = ExpectedLogs.Warning(new Regex("backwards"));
 
             for (var i = 0; i < 2; i++)
                 Assert.That(consideration.Evaluate(new ProbeContext(), OptionHistory.Never),
                     Is.EqualTo(0.25f).Within(Tolerance), "Read over 2 to 6.");
-            LogAssert.NoUnexpectedReceived();
+            Assert.That(logs.Count, Is.EqualTo(1), "Warned once.");
         }
 
         [TestCase(4.9f, 0f)]
@@ -40,7 +40,7 @@ namespace UtilityAI.Tests
         [TestCase(5.1f, 1f)]
         public void ARangeOfNoWidth_IsAStepAtItsValue(float reading, float expected)
         {
-            LogAssert.Expect(LogType.Warning, new Regex("no width"));
+            using var logs = ExpectedLogs.Warning(new Regex("no width"));
 
             Assert.That(Factor(reading, 5f, 5f), Is.EqualTo(expected));
         }
@@ -95,7 +95,7 @@ namespace UtilityAI.Tests
             var option = Probe.Option("a");
             option.Considerations.Add(null);
             var memory = Probe.Memory();
-            LogAssert.Expect(LogType.Warning, new Regex("empty consideration"));
+            using var logs = ExpectedLogs.Warning(new Regex("empty consideration"));
 
             var decision = Probe.Reasoner(option).Decide(new ProbeContext(), memory, new ScriptedRandom());
 
@@ -106,8 +106,8 @@ namespace UtilityAI.Tests
         [Test]
         public void MissingParts_ReadAsOneAndAreWarned()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("no reading"));
-            LogAssert.Expect(LogType.Warning, new Regex("no condition"));
+            using var reading = ExpectedLogs.Warning(new Regex("no reading"));
+            using var condition = ExpectedLogs.Warning(new Regex("no condition"));
 
             Assert.That(new CurveConsideration<ProbeContext>().Evaluate(new ProbeContext(), OptionHistory.Never),
                 Is.EqualTo(1f));

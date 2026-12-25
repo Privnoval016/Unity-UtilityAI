@@ -30,8 +30,24 @@ namespace UtilityAI.EditorTools
             FieldView.Children(painter, reasoner.FindPropertyRelative("selection"));
             FieldView.Named(painter, reasoner, "order");
             FieldView.Named(painter, reasoner, "subjectWeight");
+            Advanced(painter, reasoner);
 
             painter.State.Choices = outer;
+        }
+
+        #endregion
+
+        #region Helpers
+
+        private static void Advanced(Painter painter, SerializedProperty reasoner)
+        {
+            var fold = reasoner.FindPropertyRelative("order");
+            var row = painter.Line();
+            if (painter.Drawing) fold.isExpanded = EditorGUI.Foldout(row, fold.isExpanded, "Advanced", true);
+            if (!fold.isExpanded) return;
+            painter.Indent();
+            FieldView.Named(painter, reasoner, "actionSubjects");
+            painter.Outdent();
         }
 
         #endregion

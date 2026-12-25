@@ -4,7 +4,7 @@ using UtilityAI.Tests;
 namespace UtilityAI.EditorTools.Tests
 {
     /** <summary>An agent over a made memory.</summary> */
-    public sealed class MadeAgent : IDecisionLogSource
+    public class MadeAgent : IDecisionLogSource
     {
         #region Properties
 

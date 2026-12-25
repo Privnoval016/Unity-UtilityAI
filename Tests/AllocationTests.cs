@@ -80,6 +80,7 @@ namespace UtilityAI.Tests
             };
             var reasoner = Targets.Reasoner(order, best, spread, nested, Targets.Option("plain"));
             reasoner.Selection.WithinTier = WithinTier.BestShare;
+            reasoner.ActionSubjects = new RowSubjects("none", new ProbeSubject("a"), new ProbeSubject("e"));
             var context = new ProbeContext();
             var memory = Probe.Memory();
             memory.Log.Recording = recording;

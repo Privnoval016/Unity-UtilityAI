@@ -4,6 +4,8 @@
     "references": [
         "UtilityAI",
         "Extensions",
+        "Extensions.Testing",
+        "UtilityAI.Samples",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
