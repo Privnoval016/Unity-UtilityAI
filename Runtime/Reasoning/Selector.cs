@@ -3,8 +3,8 @@ using System.Collections.Generic;
 namespace UtilityAI
 {
     /**
-     * <summary>The decision itself: judge every option of a reasoner and of its live children without drawing, narrow each
-     * to what may be rolled, then roll from the top down. Working lists are pooled.</summary>
+     * <summary>A decision: judge every candidate of a reasoner and of its live children without drawing, work out each
+     * one's odds, then roll from the top down.</summary>
      */
     internal static class Selector<TContext, TAction, TSubject> where TAction : class
     {
@@ -12,77 +12,23 @@ namespace UtilityAI
         private const double MaxWeight = 1e12;
         private const string SourceSeparator = ":";
 
-        /** <summary>An option with its source-qualified id.</summary> */
-        private struct Gathered
-        {
-            public Option<TContext, TAction, TSubject> Option;
-            public string Id;
-        }
-
-        /** <summary>An option as judged in one decision.</summary> */
-        private struct Candidate
-        {
-            public Option<TContext, TAction, TSubject> Option;
-            public OptionChain Chain;
-            public Frame Child;
-            public CandidateRecord Record;
-            public int Tier;
-            public float Weight;
-            public bool Live;
-            public bool Forced;
-            public bool Held;
-            public bool Rolls;
-        }
-
-        /** <summary>One reasoner's working lists within a decision.</summary> */
-        private sealed class Frame
-        {
-            public readonly List<Gathered> Gathered = new();
-            public readonly List<Candidate> Candidates = new();
-            public readonly List<Option<TContext, TAction, TSubject>> FromSource = new();
-            public Reasoner<TContext, TAction, TSubject> Reasoner;
-            public Frame Parent;
-            public OptionChain Prefix;
-            public int Depth;
-            public int Fallback;
-            public int Held;
-            public int Rolled;
-            public float Total;
-
-            public bool CanAct => Rolled > 0 || Fallback >= 0;
-        }
-
-        /** <summary>What one decision is judged with.</summary> */
-        private struct Call
-        {
-            public TContext Context;
-            public AgentMemory Memory;
-            public DecisionSettings<TContext, TAction> Settings;
-            public DecisionRecord Record;
-        }
-
-        #region Private Fields
-
-        private static readonly Stack<Frame> Pool = new();
-
-        #endregion
-
         #region Public API
 
         public static Decision<TAction, TSubject> Decide(Reasoner<TContext, TAction, TSubject> reasoner, TContext context,
             AgentMemory memory, IRandom random, DecisionSettings<TContext, TAction> settings)
         {
             var log = memory.Log;
-            var call = new Call
+            var call = new Call<TContext, TAction, TSubject>
             {
                 Context = context,
+                Holder = HolderOf(context),
                 Memory = memory,
                 Settings = settings,
                 Record = log.Recording ? log.Open() : null
             };
             var root = Evaluate(call, reasoner, null, OptionChain.Empty);
-            var decision = Choose(call, root, random);
-            Release(root);
+            var decision = Choosing<TContext, TAction, TSubject>.Choose(call, root, random);
+            root.Release();
             if (call.Record != null) log.Publish();
             return decision;
         }
@@ -91,13 +37,17 @@ namespace UtilityAI
 
         #region Helpers
 
-        private static Frame Evaluate(in Call call, Reasoner<TContext, TAction, TSubject> reasoner, Frame parent,
-            OptionChain prefix)
+        private static ISubjectContext<TSubject> HolderOf(TContext context) =>
+            typeof(TContext).IsValueType ? null : context as ISubjectContext<TSubject>;
+
+        private static Frame<TContext, TAction, TSubject> Evaluate(in Call<TContext, TAction, TSubject> call,
+            Reasoner<TContext, TAction, TSubject> reasoner, Frame<TContext, TAction, TSubject> parent, OptionChain prefix)
         {
-            var frame = Pool.Count > 0 ? Pool.Pop() : new Frame();
+            var frame = Frame<TContext, TAction, TSubject>.Rent();
             frame.Reasoner = reasoner;
             frame.Parent = parent;
             frame.Prefix = prefix;
+            frame.Order = reasoner.Order;
             frame.Depth = parent == null ? 1 : parent.Depth + 1;
             frame.Fallback = -1;
             reasoner.WarnOnce();
@@ -109,19 +59,20 @@ namespace UtilityAI
                 var gathered = frame.Gathered[i];
                 var isFallback = gathered.Option != null && gathered.Option.IsFallback;
                 if (isFallback && fallbackSeen) reasoner.WarnFallbacks();
-                Judge(call, frame, gathered, isFallback && !fallbackSeen);
+                JudgeOption(call, frame, gathered, isFallback && !fallbackSeen);
                 fallbackSeen |= isFallback;
             }
 
-            Narrow(call, frame);
+            Narrowing<TContext, TAction, TSubject>.Apply(call, frame);
             return frame;
         }
 
-        private static void Gather(in Call call, Frame frame)
+        private static void Gather(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame)
         {
             var own = frame.Reasoner.Options;
             for (var i = 0; i < own.Count; i++)
-                frame.Gathered.Add(new Gathered { Option = own[i], Id = own[i]?.Id ?? string.Empty });
+                frame.Gathered.Add(new Gathered<TContext, TAction, TSubject>
+                    { Option = own[i], Id = own[i]?.Id ?? string.Empty });
 
             var sources = frame.Reasoner.Sources;
             for (var i = 0; i < sources.Count; i++)
@@ -129,7 +80,7 @@ namespace UtilityAI
                 var source = sources[i];
                 if (source == null)
                 {
-                    frame.Gathered.Add(new Gathered { Id = string.Empty });
+                    frame.Gathered.Add(new Gathered<TContext, TAction, TSubject> { Id = string.Empty });
                     continue;
                 }
 
@@ -139,7 +90,8 @@ namespace UtilityAI
             }
         }
 
-        private static void Merge(in Call call, Frame frame, string sourceId, Option<TContext, TAction, TSubject> option)
+        private static void Merge(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            string sourceId, Option<TContext, TAction, TSubject> option)
         {
             var id = option == null ? string.Empty : call.Memory.Join(sourceId, SourceSeparator, option.Id);
             if (option != null)
@@ -147,24 +99,106 @@ namespace UtilityAI
                     if (frame.Gathered[i].Option != null && frame.Gathered[i].Id == id)
                         return;
 
-            frame.Gathered.Add(new Gathered { Option = option, Id = id });
+            frame.Gathered.Add(new Gathered<TContext, TAction, TSubject> { Option = option, Id = id });
         }
 
-        private static void Judge(in Call call, Frame frame, in Gathered gathered, bool isFallback)
+        private static void JudgeOption(in Call<TContext, TAction, TSubject> call,
+            Frame<TContext, TAction, TSubject> frame, in Gathered<TContext, TAction, TSubject> gathered,
+            bool isFallback)
         {
             var option = gathered.Option;
-            var record = call.Record?.AddCandidate(frame.Depth);
             if (option == null)
             {
-                if (record != null) record.Drop = DropReason.MissingEntry;
+                var missing = call.Record?.AddCandidate(frame.Depth);
+                if (missing != null) missing.Drop = DropReason.MissingEntry;
                 return;
             }
 
-            var candidate = new Candidate
+            var entry = new Entry<TContext, TAction, TSubject>
             {
                 Option = option,
                 Chain = call.Memory.Extend(frame.Prefix, gathered.Id),
-                Record = record
+                First = frame.Pairs.Count
+            };
+
+            if (option.Subjects == null) JudgePair(call, frame, entry, default, false, isFallback);
+            else JudgeSubjects(call, frame, entry, isFallback);
+
+            entry.Count = frame.Pairs.Count - entry.First;
+            for (var i = entry.First; isFallback && i < frame.Pairs.Count; i++)
+                if (frame.Pairs[i].Drop == DropReason.None)
+                    frame.Fallback = frame.Entries.Count;
+            frame.Entries.Add(entry);
+        }
+
+        private static void JudgeSubjects(in Call<TContext, TAction, TSubject> call,
+            Frame<TContext, TAction, TSubject> frame, in Entry<TContext, TAction, TSubject> entry, bool isFallback)
+        {
+            var subjects = frame.Collected;
+            subjects.Clear();
+            entry.Option.Subjects.Collect(call.Context, subjects);
+
+            var judged = false;
+            for (var i = 0; i < subjects.Count; i++)
+            {
+                var subject = subjects[i];
+                if (subject == null || Repeats(subjects, i)) continue;
+                judged = true;
+                JudgePair(call, frame, entry, subject, true, isFallback);
+            }
+
+            if (!judged) RecordUnjudged(call, frame, entry, DropReason.NoSubject);
+        }
+
+        private static bool Repeats(List<TSubject> subjects, int index)
+        {
+            var comparer = EqualityComparer<TSubject>.Default;
+            for (var i = 0; i < index; i++)
+                if (subjects[i] != null && comparer.Equals(subjects[i], subjects[index]))
+                    return true;
+            return false;
+        }
+
+        private static void RecordUnjudged(in Call<TContext, TAction, TSubject> call,
+            Frame<TContext, TAction, TSubject> frame, in Entry<TContext, TAction, TSubject> entry, DropReason drop)
+        {
+            var record = call.Record?.AddCandidate(frame.Depth);
+            if (record == null) return;
+            Describe(record, entry, 0);
+            record.Tier = entry.Option.Tier;
+            record.Factor = 1f;
+            record.Drop = drop;
+        }
+
+        private static void JudgePair(in Call<TContext, TAction, TSubject> call,
+            Frame<TContext, TAction, TSubject> frame, in Entry<TContext, TAction, TSubject> entry, TSubject subject,
+            bool hasSubject, bool isFallback)
+        {
+            var holder = hasSubject ? call.Holder : null;
+            var previous = holder != null ? holder.Subject : default;
+            if (holder != null) holder.Subject = subject;
+            try
+            {
+                Judge(call, frame, entry, subject, hasSubject, isFallback);
+            }
+            finally
+            {
+                if (holder != null) holder.Subject = previous;
+            }
+        }
+
+        private static void Judge(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            in Entry<TContext, TAction, TSubject> entry, TSubject subject, bool hasSubject, bool isFallback)
+        {
+            var option = entry.Option;
+            var record = call.Record?.AddCandidate(frame.Depth);
+            var pair = new Pair<TContext, TAction, TSubject>
+            {
+                Subject = subject,
+                HasSubject = hasSubject,
+                Record = record,
+                Worth = 1f,
+                PoolWorth = 1f
             };
 
             var boost = Boost(call, option);
@@ -177,17 +211,17 @@ namespace UtilityAI
             {
                 var modifier = modifiers[i];
                 if (modifier == null) continue;
-                var change = modifier.Modify(call.Context, candidate.Chain.Path, option.Action);
+                var change = modifier.Modify(call.Context, entry.Chain.Path, option.Action);
                 if (change.IsNone) continue;
                 finite &= IsFinite(change.WeightMultiplier);
                 modifiedWeight *= change.WeightMultiplier;
                 tierShift += change.TierShift;
                 disabled |= change.Disables;
-                candidate.Forced |= change.Forces;
+                pair.Forced |= change.Forces;
                 record?.Modifiers.Add(new ModifierRecord(modifier.Label, change));
             }
 
-            candidate.Tier = option.Tier + boost + tierShift;
+            pair.Tier = option.Tier + boost + tierShift;
 
             var drop = DropReason.None;
             var left = 0f;
@@ -196,57 +230,89 @@ namespace UtilityAI
             if (disabled)
             {
                 drop = DropReason.Disabled;
-                candidate.Forced = false;
+                pair.Forced = false;
             }
-            else if (!isFallback && !candidate.Forced)
+            else if (!isFallback && !pair.Forced)
             {
-                drop = Bar(call, frame, candidate, out left);
+                drop = Bar(call, frame, entry, out left);
             }
 
             if (drop == DropReason.None && !isFallback)
             {
-                factor = Factors(call, frame, candidate, ref finite);
-                if (!candidate.Forced) inertia = Inertia(call, frame, candidate.Chain);
+                factor = Factors(call, frame, entry, record, ref finite);
+                if (!pair.Forced) inertia = Inertia(call, frame, entry.Chain);
                 finite &= IsFinite(inertia);
             }
 
-            candidate.Weight = finite ? Clamp(modifiedWeight * factor * inertia) : 0f;
-            if (drop == DropReason.None && !isFallback && !candidate.Forced)
+            pair.Weight = finite ? Clamp(modifiedWeight * factor * inertia) : 0f;
+            if (drop == DropReason.None && !isFallback && !pair.Forced)
             {
                 if (!finite) drop = DropReason.NonFiniteWeight;
-                else if (candidate.Weight <= 0f) drop = DropReason.ZeroWeight;
+                else if (pair.Weight <= 0f) drop = DropReason.ZeroWeight;
             }
 
-            if (drop == DropReason.None) drop = Open(call, frame, ref candidate);
+            if (drop == DropReason.None) drop = Open(call, frame, entry, ref pair);
+            if (drop == DropReason.None && hasSubject) Weigh(call, frame, option, ref pair);
 
-            if (candidate.Forced && candidate.Weight <= 0f) candidate.Weight = 1f;
-            candidate.Live = drop == DropReason.None && (!isFallback || candidate.Forced);
-            candidate.Held = candidate.Live && IsHeld(call, candidate);
-            if (isFallback && drop == DropReason.None) frame.Fallback = frame.Candidates.Count;
+            if (pair.Forced && pair.Weight <= 0f) pair.Weight = 1f;
+            pair.Drop = drop;
+            pair.Live = drop == DropReason.None && (!isFallback || pair.Forced);
+            pair.Held = pair.Live && IsHeld(call, entry, pair);
             if (record != null)
             {
-                Write(record, candidate, boost, drop, left);
+                Describe(record, entry, boost);
+                record.Tier = pair.Tier;
+                record.FinalWeight = pair.Weight;
                 record.Factor = (float)factor;
                 record.Inertia = inertia;
+                record.Drop = drop;
+                record.DropAmount = left;
+                if (hasSubject)
+                {
+                    record.SubjectLabel = SubjectLabels.Of(subject);
+                    record.SubjectWorth = pair.Worth;
+                }
             }
 
-            frame.Candidates.Add(candidate);
+            frame.Pairs.Add(pair);
         }
 
-        private static DropReason Bar(in Call call, Frame frame, in Candidate candidate, out float left)
+        private static void Describe(CandidateRecord record, in Entry<TContext, TAction, TSubject> entry, int boost)
+        {
+            record.OptionId = entry.Chain.Path;
+            record.Label = entry.Option.Label;
+            record.IsFallback = entry.Option.IsFallback;
+            record.BaseTier = entry.Option.Tier;
+            record.TierBoost = boost;
+            record.BaseWeight = entry.Option.Weight;
+        }
+
+        private static void Weigh(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            Option<TContext, TAction, TSubject> option, ref Pair<TContext, TAction, TSubject> pair)
+        {
+            var shared = frame.Reasoner.SubjectWeight;
+            if (shared != null) pair.PoolWorth = Worth(shared.Weigh(call.Context, pair.Subject));
+            pair.Worth = option.SubjectWeight != null
+                ? Worth(option.SubjectWeight.Weigh(call.Context, pair.Subject))
+                : pair.PoolWorth;
+        }
+
+        private static DropReason Bar(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            in Entry<TContext, TAction, TSubject> entry, out float left)
         {
             left = 0f;
-            var option = candidate.Option;
+            var option = entry.Option;
             if (option.Gate != null && !option.Gate.Evaluate(call.Context)) return DropReason.GateFalse;
-            return call.Memory.CheckLimits(option.Limits, frame.Prefix, candidate.Chain, out left);
+            return call.Memory.CheckLimits(option.Limits, frame.Prefix, entry.Chain, out left);
         }
 
-        private static double Factors(in Call call, Frame frame, in Candidate candidate, ref bool finite)
+        private static double Factors(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            in Entry<TContext, TAction, TSubject> entry, CandidateRecord record, ref bool finite)
         {
-            var considerations = candidate.Option.Considerations;
+            var considerations = entry.Option.Considerations;
             if (considerations.Count == 0) return 1d;
 
-            var history = call.Memory.HistoryOf(candidate.Chain.Path);
+            var history = call.Memory.HistoryOf(entry.Chain.Path);
             var product = 1d;
             for (var i = 0; i < considerations.Count; i++)
             {
@@ -254,7 +320,7 @@ namespace UtilityAI
                 if (consideration == null)
                 {
                     frame.Reasoner.WarnMissingConsideration();
-                    candidate.Record?.Factors.Add(new FactorRecord("Missing consideration", 1f));
+                    record?.Factors.Add(new FactorRecord("Missing consideration", 1f));
                     continue;
                 }
 
@@ -267,30 +333,33 @@ namespace UtilityAI
                 }
 
                 product *= value;
-                candidate.Record?.Factors.Add(new FactorRecord(consideration.Label, value));
+                record?.Factors.Add(new FactorRecord(consideration.Label, value));
             }
 
             return product;
         }
 
-        private static float Inertia(in Call call, Frame frame, OptionChain chain)
+        private static float Inertia(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            OptionChain chain)
         {
             if (!call.Memory.IsCurrent(chain)) return 1f;
             return (call.Settings?.Selection ?? frame.Reasoner.Selection).Inertia;
         }
 
-        private static bool IsHeld(in Call call, in Candidate candidate)
+        private static bool IsHeld(in Call<TContext, TAction, TSubject> call, in Entry<TContext, TAction, TSubject> entry,
+            in Pair<TContext, TAction, TSubject> pair)
         {
-            if (!call.Memory.IsRunning(candidate.Chain)) return false;
-            if (candidate.Child != null && candidate.Child.Held >= 0) return true;
-            var time = candidate.Option.CommitTime;
-            return time > 0f && call.Memory.HistoryOf(candidate.Chain.Path).SecondsSinceChosen < time;
+            if (!call.Memory.IsRunning(entry.Chain)) return false;
+            if (pair.Child != null && pair.Child.Held >= 0) return true;
+            var time = entry.Option.CommitTime;
+            return time > 0f && call.Memory.HistoryOf(entry.Chain.Path).SecondsSinceChosen < time;
         }
 
-        private static DropReason Open(in Call call, Frame frame, ref Candidate candidate)
+        private static DropReason Open(in Call<TContext, TAction, TSubject> call, Frame<TContext, TAction, TSubject> frame,
+            in Entry<TContext, TAction, TSubject> entry, ref Pair<TContext, TAction, TSubject> pair)
         {
-            var child = candidate.Option.ResolveChild();
-            if (child == null) return candidate.Option.Action == null ? DropReason.MissingEntry : DropReason.None;
+            var child = entry.Option.ResolveChild();
+            if (child == null) return entry.Option.Action == null ? DropReason.MissingEntry : DropReason.None;
 
             for (var above = frame; above != null; above = above.Parent)
             {
@@ -305,18 +374,18 @@ namespace UtilityAI
                 return DropReason.TooDeep;
             }
 
-            var opened = Evaluate(call, child, frame, candidate.Chain);
+            var opened = Evaluate(call, child, frame, entry.Chain);
             if (opened.CanAct)
             {
-                candidate.Child = opened;
+                pair.Child = opened;
                 return DropReason.None;
             }
 
-            Release(opened);
+            opened.Release();
             return DropReason.EmptyChild;
         }
 
-        private static int Boost(in Call call, Option<TContext, TAction, TSubject> option)
+        private static int Boost(in Call<TContext, TAction, TSubject> call, Option<TContext, TAction, TSubject> option)
         {
             var total = 0;
             var boosts = option.TierBoosts;
@@ -329,169 +398,6 @@ namespace UtilityAI
             return total;
         }
 
-        private static void Write(CandidateRecord record, in Candidate candidate, int boost, DropReason drop, float left)
-        {
-            record.OptionId = candidate.Chain.Path;
-            record.Label = candidate.Option.Label;
-            record.IsFallback = candidate.Option.IsFallback;
-            record.BaseTier = candidate.Option.Tier;
-            record.TierBoost = boost;
-            record.Tier = candidate.Tier;
-            record.BaseWeight = candidate.Option.Weight;
-            record.FinalWeight = candidate.Weight;
-            record.Drop = drop;
-            record.DropAmount = left;
-        }
-
-        private static void Narrow(in Call call, Frame frame)
-        {
-            var list = frame.Candidates;
-            var forced = false;
-            var top = int.MinValue;
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (!list[i].Live) continue;
-                forced |= list[i].Forced;
-                if (list[i].Tier > top) top = list[i].Tier;
-            }
-
-            frame.Held = -1;
-            for (var i = 0; !forced && frame.Held < 0 && i < list.Count; i++)
-                if (list[i].Held && list[i].Tier == top)
-                    frame.Held = i;
-
-            var best = 0f;
-            for (var i = 0; i < list.Count; i++)
-            {
-                var candidate = list[i];
-                candidate.Rolls = candidate.Live && (forced ? candidate.Forced
-                    : frame.Held >= 0 ? i == frame.Held : candidate.Tier == top);
-                if (candidate.Rolls && candidate.Weight > best) best = candidate.Weight;
-                list[i] = candidate;
-            }
-
-            if (frame.Held >= 0 && list[frame.Held].Record != null) list[frame.Held].Record.Held = true;
-            if (!forced && frame.Held < 0) Cut(call.Settings?.Selection ?? frame.Reasoner.Selection, list, best);
-
-            frame.Rolled = 0;
-            frame.Total = 0f;
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (!list[i].Rolls) continue;
-                frame.Rolled++;
-                frame.Total += list[i].Weight;
-            }
-
-            for (var i = 0; i < list.Count; i++)
-                if (list[i].Record != null && list[i].Rolls)
-                    list[i].Record.Odds = list[i].Weight / frame.Total;
-
-            if (frame.Rolled == 0 && frame.Fallback >= 0 && list[frame.Fallback].Record != null)
-                list[frame.Fallback].Record.Odds = 1f;
-        }
-
-        private static void Cut(SelectionSettings selection, List<Candidate> list, float best)
-        {
-            if (selection.WithinTier == WithinTier.All) return;
-            var share = selection.BestShare > 1f ? 1f : selection.BestShare;
-            var threshold = share * best;
-            for (var i = 0; i < list.Count; i++)
-            {
-                var candidate = list[i];
-                if (!candidate.Rolls) continue;
-                if (selection.WithinTier == WithinTier.BestShare) candidate.Rolls = candidate.Weight >= threshold;
-                else if (selection.TopN > 0) candidate.Rolls = Heavier(list, candidate.Tier, candidate.Weight) < selection.TopN;
-                list[i] = candidate;
-            }
-        }
-
-        private static int Heavier(List<Candidate> list, int tier, float weight)
-        {
-            var count = 0;
-            for (var i = 0; i < list.Count; i++)
-                if (list[i].Live && list[i].Tier == tier && list[i].Weight > weight)
-                    count++;
-            return count;
-        }
-
-        private static Decision<TAction, TSubject> Choose(in Call call, Frame frame, IRandom random)
-        {
-            var kind = DecisionKind.Chosen;
-            while (true)
-            {
-                int index;
-                if (frame.Rolled == 0)
-                {
-                    if (frame.Fallback < 0) return Answer(call, DecisionKind.Nothing, null, OptionChain.Empty, null);
-                    index = frame.Fallback;
-                    kind = DecisionKind.Fallback;
-                }
-                else
-                {
-                    index = Pick(call, frame, random);
-                }
-
-                var candidate = frame.Candidates[index];
-                if (candidate.Child == null)
-                    return Answer(call, kind, candidate.Option.Action, candidate.Chain, candidate.Option.Label);
-                frame = candidate.Child;
-            }
-        }
-
-        private static int Pick(in Call call, Frame frame, IRandom random)
-        {
-            var list = frame.Candidates;
-            var target = 0f;
-            if (frame.Rolled > 1)
-            {
-                var roll = random.Roll();
-                call.Record?.Draws.Add(new DrawRecord(DrawPurpose.Option, frame.Depth, roll));
-                if (!(roll > 0f)) roll = 0f;
-                if (roll > 1f) roll = 1f;
-                target = roll * frame.Total;
-            }
-
-            var sum = 0f;
-            var last = -1;
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (!list[i].Rolls) continue;
-                last = i;
-                sum += list[i].Weight;
-                if (target < sum) break;
-            }
-
-            return last;
-        }
-
-        private static Decision<TAction, TSubject> Answer(in Call call, DecisionKind kind, TAction action,
-            OptionChain chain, string label)
-        {
-            if (call.Record != null)
-            {
-                call.Record.Kind = kind;
-                call.Record.ChosenId = chain.Count > 0 ? chain.Path : null;
-                call.Record.ChosenLabel = label;
-            }
-
-            return new Decision<TAction, TSubject>(kind, action, default, chain, call.Record);
-        }
-
-        private static void Release(Frame frame)
-        {
-            for (var i = 0; i < frame.Candidates.Count; i++)
-                if (frame.Candidates[i].Child != null)
-                    Release(frame.Candidates[i].Child);
-
-            frame.Candidates.Clear();
-            frame.Gathered.Clear();
-            frame.FromSource.Clear();
-            frame.Reasoner = null;
-            frame.Parent = null;
-            frame.Prefix = null;
-            Pool.Push(frame);
-        }
-
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private static float Clamp(double weight)
@@ -499,6 +405,8 @@ namespace UtilityAI
             if (!(weight > 0d)) return 0f;
             return (float)(weight < MaxWeight ? weight : MaxWeight);
         }
+
+        private static float Worth(float value) => IsFinite(value) ? Clamp(value) : 0f;
 
         #endregion
     }

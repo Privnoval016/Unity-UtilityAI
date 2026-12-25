@@ -17,8 +17,11 @@ namespace UtilityAI
         /** <summary>The winning action; null for nothing.</summary> */
         public TAction Action { get; }
 
-        /** <summary>What the action acts on.</summary> */
+        /** <summary>What the action acts on: the deepest subject chosen on the way down.</summary> */
         public TSubject Subject { get; }
+
+        /** <summary>Whether a subject was chosen.</summary> */
+        public bool HasSubject { get; }
 
         /** <summary>The ids from the top option down to the winner; empty for nothing.</summary> */
         public OptionChain Chain => _chain ?? OptionChain.Empty;
@@ -34,11 +37,13 @@ namespace UtilityAI
         #region Public API
 
         /** <summary>An answer.</summary> */
-        public Decision(DecisionKind kind, TAction action, TSubject subject, OptionChain chain, DecisionRecord record)
+        public Decision(DecisionKind kind, TAction action, TSubject subject, bool hasSubject, OptionChain chain,
+            DecisionRecord record)
         {
             Kind = kind;
             Action = action;
             Subject = subject;
+            HasSubject = hasSubject;
             _chain = chain;
             Record = record;
         }

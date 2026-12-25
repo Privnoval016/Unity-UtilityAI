@@ -23,6 +23,12 @@ namespace UtilityAI
         [SerializeField, Tooltip("How the roll within a tier is narrowed.")]
         private SelectionSettings selection = new();
 
+        [SerializeField, Tooltip("Which of the option and its subject is chosen first.")]
+        private ChoiceOrder order;
+
+        [SerializeReference, SubclassPicker, Tooltip("What each subject is worth. Empty: all equal.")]
+        private ISubjectWeight<TContext, TSubject> subjectWeight;
+
         #endregion
 
         #region Private Fields
@@ -47,6 +53,12 @@ namespace UtilityAI
         /** <summary>The selection settings.</summary> */
         public SelectionSettings Selection => selection ??= new SelectionSettings();
 
+        /** <summary>The order of choosing.</summary> */
+        public ChoiceOrder Order { get => order; set => order = value; }
+
+        /** <summary>The worth of subjects, or null for all equal.</summary> */
+        public ISubjectWeight<TContext, TSubject> SubjectWeight { get => subjectWeight; set => subjectWeight = value; }
+
         #endregion
 
         #region Public API
@@ -55,7 +67,7 @@ namespace UtilityAI
          * <summary>Chooses an option. Commits nothing; records into the memory's log while it is recording.</summary>
          * <param name="context">What the options are judged against.</param>
          * <param name="memory">The agent's history.</param>
-         * <param name="random">The rolls; drawn only when more than one option is in the roll.</param>
+         * <param name="random">The rolls; drawn only between two or more.</param>
          * <param name="settings">Changes for this call, or null.</param>
          */
         public Decision<TAction, TSubject> Decide(TContext context, AgentMemory memory, IRandom random,

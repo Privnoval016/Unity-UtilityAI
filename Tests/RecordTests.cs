@@ -38,7 +38,9 @@ namespace UtilityAI.Tests
             never.Limits.NeverAfter.Add("row");
             var gated = Probe.Option("gated");
             gated.Gate = new Fact("never");
-            var reasoner = Probe.Reasoner(Probe.Option("disabled"), gated, lifetime, commits, seconds, row, only, never,
+            var bare = Probe.Option("bare");
+            bare.Subjects = new NoneNow<NoSubject>();
+            var reasoner = Probe.Reasoner(bare, Probe.Option("disabled"), gated, lifetime, commits, seconds, row, only, never,
                 Probe.Option("sound"),
                 Probe.Option("zero", 0f), Probe.Option("nan", float.NaN), null,
                 Probe.Parent("empty", Probe.Reasoner()));

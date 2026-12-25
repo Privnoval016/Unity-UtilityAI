@@ -75,6 +75,39 @@ namespace UtilityAI.Tests
             Assert.That(Probe.Judged(memory, "gated").Tier, Is.EqualTo(4), "The boost's condition and amount are kept.");
         }
 
+        [Test]
+        public void SubjectPiecesSurviveSerialization()
+        {
+            var original = ScriptableObject.CreateInstance<ProbeTargetsAsset>();
+            var copy = ScriptableObject.CreateInstance<ProbeTargetsAsset>();
+            try
+            {
+                var option = Targets.Option("hit", 1f, new ProbeSubject("a", 1f), new ProbeSubject("b", 3f));
+                option.SubjectStep = SubjectStep.Proportional;
+                var overridden = Targets.Option("own", 1f, new ProbeSubject("c"));
+                overridden.SubjectWeight = new FixedWorth(4f);
+                original.Reasoner.Order = ChoiceOrder.Together;
+                original.Reasoner.SubjectWeight = new OwnWorth();
+                original.Reasoner.Options.Add(option);
+                original.Reasoner.Options.Add(overridden);
+
+                EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(original), copy);
+
+                Assert.That(copy.Reasoner.Order, Is.EqualTo(ChoiceOrder.Together), "The order is kept.");
+                Assert.That(copy.Reasoner.Options[0].SubjectStep, Is.EqualTo(SubjectStep.Proportional));
+                var memory = Probe.Memory();
+                copy.Reasoner.Decide(new ProbeContext(), memory, new ScriptedRandom(0f, 0f));
+                Assert.That(Targets.Odds(memory, "hit", "b"), Is.EqualTo(0.375f).Within(1e-5f),
+                    "The subjects and the reasoner's worth are kept.");
+                Assert.That(Probe.Judged(memory, "own").SubjectWorth, Is.EqualTo(4f), "The option's own worth is kept.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(original);
+                Object.DestroyImmediate(copy);
+            }
+        }
+
         #endregion
     }
 }

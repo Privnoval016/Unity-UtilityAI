@@ -61,6 +61,37 @@ namespace UtilityAI.Tests
             }, Is.Not.AllocatingGCMemory(), "A held decision allocated.");
         }
 
+        [TestCase(ChoiceOrder.OptionFirst, false)]
+        [TestCase(ChoiceOrder.OptionFirst, true)]
+        [TestCase(ChoiceOrder.SubjectFirst, false)]
+        [TestCase(ChoiceOrder.SubjectFirst, true)]
+        [TestCase(ChoiceOrder.Together, false)]
+        [TestCase(ChoiceOrder.Together, true)]
+        public void ADecisionWithSubjectsAllocatesNothing(ChoiceOrder order, bool recording)
+        {
+            var best = Targets.Option("best", 1f, new ProbeSubject("a"), new ProbeSubject("b", 2f));
+            var spread = Targets.Option("spread", 1f, new ProbeSubject("a"), new ProbeSubject("c"), new ProbeSubject("c"));
+            spread.SubjectStep = SubjectStep.Proportional;
+            var nested = new Option<ProbeContext, ProbeAction, ProbeSubject>("nested")
+            {
+                Child = Targets.Reasoner(order, Targets.Option("inner", 1f, new ProbeSubject("d")),
+                    Targets.Option("rest")),
+                Subjects = new SubjectList(new ProbeSubject("a"), new ProbeSubject("b"))
+            };
+            var reasoner = Targets.Reasoner(order, best, spread, nested, Targets.Option("plain"));
+            reasoner.Selection.WithinTier = WithinTier.BestShare;
+            var context = new ProbeContext();
+            var memory = Probe.Memory();
+            memory.Log.Recording = recording;
+            var random = new SeededRandom(3);
+            for (var i = 0; i < Warm * 4; i++) reasoner.Decide(context, memory, random);
+
+            Assert.That(() =>
+            {
+                for (var i = 0; i < Measured; i++) reasoner.Decide(context, memory, random);
+            }, Is.Not.AllocatingGCMemory(), $"{order}, recording {recording}: a warmed decision allocated.");
+        }
+
         #endregion
 
         #region Helpers

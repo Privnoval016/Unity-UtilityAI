@@ -14,6 +14,7 @@ namespace UtilityAI
         NeverAfter,
         ZeroWeight,
         NonFiniteWeight,
+        NoSubject,
         MissingEntry,
         EmptyChild,
         SelfReference,

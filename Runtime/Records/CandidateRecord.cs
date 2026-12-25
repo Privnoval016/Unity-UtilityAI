@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace UtilityAI
 {
-    /** <summary>How one option was judged in a decision.</summary> */
+    /** <summary>How one candidate, an option on one subject or on none, was judged in a decision.</summary> */
     public sealed class CandidateRecord
     {
         #region Properties
@@ -13,6 +13,12 @@ namespace UtilityAI
 
         /** <summary>The option's name.</summary> */
         public string Label { get; internal set; }
+
+        /** <summary>The subject's name; null for a candidate without one.</summary> */
+        public string SubjectLabel { get; internal set; }
+
+        /** <summary>The subject's worth to this option; 0 when not weighed.</summary> */
+        public float SubjectWorth { get; internal set; }
 
         /** <summary>The nesting level, 1 the top; a nested candidate follows its parent.</summary> */
         public int Depth { get; internal set; }
@@ -73,6 +79,7 @@ namespace UtilityAI
             DropReason.NeverAfter => "Never after the last choice",
             DropReason.ZeroWeight => "Weight is 0",
             DropReason.NonFiniteWeight => "Weight is not a number",
+            DropReason.NoSubject => "No subject",
             DropReason.MissingEntry => "Missing entry or action",
             DropReason.EmptyChild => "Nothing usable inside",
             DropReason.SelfReference => "Reaches itself",
@@ -88,6 +95,8 @@ namespace UtilityAI
         {
             OptionId = null;
             Label = null;
+            SubjectLabel = null;
+            SubjectWorth = 0f;
             Depth = 0;
             IsFallback = false;
             BaseTier = 0;
@@ -110,6 +119,8 @@ namespace UtilityAI
             var copy = new CandidateRecord();
             copy.OptionId = OptionId;
             copy.Label = Label;
+            copy.SubjectLabel = SubjectLabel;
+            copy.SubjectWorth = SubjectWorth;
             copy.Depth = Depth;
             copy.IsFallback = IsFallback;
             copy.BaseTier = BaseTier;

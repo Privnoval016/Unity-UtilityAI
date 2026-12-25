@@ -1,8 +1,9 @@
 namespace UtilityAI
 {
-    /** <summary>What a roll decided.</summary> */
+    /** <summary>What a roll or a step decided.</summary> */
     public enum DrawPurpose
     {
-        Option
+        Option,
+        Subject
     }
 }

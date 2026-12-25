@@ -42,6 +42,15 @@ namespace UtilityAI
         [SerializeField, Min(0f), Tooltip("Seconds a lasting action is held against its own tier. 0: not held.")]
         private float commitTime;
 
+        [SerializeReference, SubclassPicker, Tooltip("What the option can act on. Empty: it takes no subject.")]
+        private ISubjectSource<TContext, TSubject> subjects;
+
+        [SerializeReference, SubclassPicker, Tooltip("What each subject is worth here. Empty: the reasoner's.")]
+        private ISubjectWeight<TContext, TSubject> subjectWeight;
+
+        [SerializeField, Tooltip("Under Option First, take the best subject or roll among them.")]
+        private SubjectStep subjectStep;
+
         [SerializeField, Tooltip("When the option is barred by its own history.")]
         private OptionLimits limits = new();
 
@@ -84,6 +93,15 @@ namespace UtilityAI
 
         /** <summary>Seconds the running action is held, from its beginning.</summary> */
         public float CommitTime { get => commitTime; set => commitTime = value; }
+
+        /** <summary>Lists what the option can act on; null for none.</summary> */
+        public ISubjectSource<TContext, TSubject> Subjects { get => subjects; set => subjects = value; }
+
+        /** <summary>The option's own subject worth, or null for the reasoner's.</summary> */
+        public ISubjectWeight<TContext, TSubject> SubjectWeight { get => subjectWeight; set => subjectWeight = value; }
+
+        /** <summary>How Option First picks among the subjects.</summary> */
+        public SubjectStep SubjectStep { get => subjectStep; set => subjectStep = value; }
 
         /** <summary>The limits from the option's history.</summary> */
         public OptionLimits Limits => limits ??= new OptionLimits();
