@@ -1,0 +1,16 @@
+{
+    "name": "UtilityAI",
+    "rootNamespace": "UtilityAI",
+    "references": [
+        "Extensions"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
