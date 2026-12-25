@@ -52,6 +52,8 @@ namespace UtilityAI.Tests
             var reasoner = Probe.Reasoner(Probe.Option("leaf"));
             for (var i = 1; i < reasoners; i++) reasoner = Probe.Reasoner(Probe.Parent("level" + i, reasoner));
 
+            if (expected == DecisionKind.Nothing) LogAssert.Expect(LogType.Warning, new Regex("nest too deep"));
+
             var decision = reasoner.Decide(new ProbeContext(), Probe.Memory(), new ScriptedRandom());
 
             Assert.That(decision.Kind, Is.EqualTo(expected), $"{reasoners} reasoners deep.");

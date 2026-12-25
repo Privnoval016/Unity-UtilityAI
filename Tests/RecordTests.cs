@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace UtilityAI.Tests
 {
@@ -52,6 +55,9 @@ namespace UtilityAI.Tests
             var settings = new DecisionSettings<ProbeContext, ProbeAction>();
             settings.Modifiers.Add(new Change("disabled", OptionModification.Disable));
             var seen = new HashSet<DropReason>();
+            LogAssert.Expect(LogType.Warning, new Regex("empty option entry"));
+            LogAssert.Expect(LogType.Warning, new Regex("reaches itself"));
+            LogAssert.Expect(LogType.Warning, new Regex("nest too deep"));
 
             foreach (var subject in new[] { reasoner, deep })
             {
