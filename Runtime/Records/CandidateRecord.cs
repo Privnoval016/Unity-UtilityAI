@@ -35,7 +35,16 @@ namespace UtilityAI
         /** <summary>The product of the weight's factors.</summary> */
         public float Factor { get; internal set; }
 
-        /** <summary>The weight after factors and modifiers.</summary> */
+        /** <summary>Each consideration's factor, in the option's order.</summary> */
+        public List<FactorRecord> Factors { get; } = new();
+
+        /** <summary>The multiplier for being the current choice; 1 when it is not.</summary> */
+        public float Inertia { get; internal set; }
+
+        /** <summary>Whether it is the running action, held by a commit time.</summary> */
+        public bool Held { get; internal set; }
+
+        /** <summary>The weight after factors, modifiers and inertia.</summary> */
         public float FinalWeight { get; internal set; }
 
         /** <summary>Its chance in its reasoner's roll, 0 to 1.</summary> */
@@ -91,6 +100,9 @@ namespace UtilityAI
             Drop = DropReason.None;
             DropAmount = 0f;
             Modifiers.Clear();
+            Factors.Clear();
+            Inertia = 1f;
+            Held = false;
         }
 
         internal CandidateRecord Copy()
@@ -110,6 +122,9 @@ namespace UtilityAI
             copy.Drop = Drop;
             copy.DropAmount = DropAmount;
             copy.Modifiers.AddRange(Modifiers);
+            copy.Factors.AddRange(Factors);
+            copy.Inertia = Inertia;
+            copy.Held = Held;
             return copy;
         }
 

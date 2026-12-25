@@ -31,6 +31,7 @@ namespace UtilityAI
         [NonSerialized] private bool _warnedFallbacks;
         [NonSerialized] private bool _warnedSelfReference;
         [NonSerialized] private bool _warnedDepth;
+        [NonSerialized] private bool _warnedConsideration;
 
         #endregion
 
@@ -98,6 +99,13 @@ namespace UtilityAI
             if (_warnedDepth) return;
             _warnedDepth = true;
             Debug.LogWarning("UtilityAI: reasoners nest too deep; the option past the limit is dropped.");
+        }
+
+        internal void WarnMissingConsideration()
+        {
+            if (_warnedConsideration) return;
+            _warnedConsideration = true;
+            Debug.LogWarning("UtilityAI: an option has an empty consideration entry; it is skipped.");
         }
 
         private void WarnOption(int index)

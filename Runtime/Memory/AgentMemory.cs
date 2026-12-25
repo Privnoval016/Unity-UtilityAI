@@ -78,6 +78,14 @@ namespace UtilityAI
         /** <summary>How many times an option, by full id, has been used.</summary> */
         public int TimesChosen(string optionId) => _states.TryGetValue(optionId, out var state) ? state.Uses : 0;
 
+        /** <summary>An option's past, by full id, as readings see it.</summary> */
+        public OptionHistory HistoryOf(string optionId)
+        {
+            if (!_states.TryGetValue(optionId, out var state)) return OptionHistory.Never;
+            var commits = Commits - state.UseCommit;
+            return new OptionHistory(state.Uses, commits > 0 ? commits : 0, (float)(Now() - state.UseTime));
+        }
+
         /**
          * <summary>Records an instant action. A decision of nothing commits nothing; committing the running action ends
          * it.</summary>
@@ -223,7 +231,7 @@ namespace UtilityAI
         {
             left = 0f;
             var key = chain.Path;
-            if (Running.Count >= chain.Count && Running[chain.Count - 1] == key) return DropReason.None;
+            if (IsRunning(chain)) return DropReason.None;
 
             if (_states.TryGetValue(key, out var state))
             {
@@ -254,6 +262,13 @@ namespace UtilityAI
             if (limits.OnlyAfter.Count > 0 && !LastWasAny(prefix, limits.OnlyAfter)) return DropReason.OnlyAfter;
             return LastWasAny(prefix, limits.NeverAfter) ? DropReason.NeverAfter : DropReason.None;
         }
+
+        internal bool IsRunning(OptionChain chain) => Holds(Running, chain);
+
+        internal bool IsCurrent(OptionChain chain) => Holds(Running.Count > 0 ? Running : Last, chain);
+
+        private static bool Holds(OptionChain holder, OptionChain chain) =>
+            holder.Count >= chain.Count && holder[chain.Count - 1] == chain.Path;
 
         private bool LastWasAny(OptionChain prefix, List<string> ids)
         {

@@ -42,6 +42,25 @@ namespace UtilityAI.Tests
             }, Is.Not.AllocatingGCMemory(), $"Recording {recording}, fallback {fallsBack}: a warmed decision allocated.");
         }
 
+        [Test]
+        public void AHeldDecisionAllocatesNothing()
+        {
+            var held = Probe.Option("held");
+            held.CommitTime = 100f;
+            var reasoner = Probe.Reasoner(Probe.Option("peer"), held);
+            var context = new ProbeContext();
+            var memory = Probe.Memory();
+            var random = new SeededRandom(3);
+            memory.Begin(Probe.Reasoner(held).Decide(context, memory, random));
+            for (var i = 0; i < Warm; i++) reasoner.Decide(context, memory, random);
+            Assert.That(reasoner.Decide(context, memory, random).OptionId, Is.EqualTo("held"));
+
+            Assert.That(() =>
+            {
+                for (var i = 0; i < Measured; i++) reasoner.Decide(context, memory, random);
+            }, Is.Not.AllocatingGCMemory(), "A held decision allocated.");
+        }
+
         #endregion
 
         #region Helpers
@@ -54,11 +73,18 @@ namespace UtilityAI.Tests
             a.Limits.CooldownSeconds = fallsBack ? 100f : 0f;
             var b = Probe.Option("b", 2f);
             b.Limits.NeverAfter.Add("nobody");
+            b.Considerations.Add(new CurveConsideration<ProbeContext>(new SecondsSinceChosen<ProbeContext>()));
+            b.Considerations.Add(new CurveConsideration<ProbeContext>(new TimesChosen<ProbeContext>(), new LogisticCurve()));
+            b.Considerations.Add(new CurveConsideration<ProbeContext>(new DecisionsSinceChosen<ProbeContext>(), new CustomCurve()));
+            b.Considerations.Add(new CurveConsideration<ProbeContext>(new ConstantReading<ProbeContext>(1f), new PowerCurve()));
+            b.Considerations.Add(new CurveConsideration<ProbeContext>(new ConstantReading<ProbeContext>(1f), new StepCurve()));
+            a.Considerations.Add(new ConditionConsideration<ProbeContext>(new Fact("on"), 1f, 0.5f));
             var child = Probe.Reasoner(Probe.Option("c"), Probe.Option("d"));
             var reasoner = Probe.Reasoner(a, b, Probe.Parent("p", child), Probe.Fallback("rest"));
             reasoner.Sources.Add(new ListSource("s", Probe.Option("x")));
             reasoner.Selection.WithinTier = WithinTier.TopN;
             reasoner.Selection.TopN = 3;
+            reasoner.Selection.Inertia = 2f;
             return reasoner;
         }
 

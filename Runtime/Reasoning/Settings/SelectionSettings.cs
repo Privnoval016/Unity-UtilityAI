@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace UtilityAI
 {
-    /** <summary>How the roll within a tier is narrowed.</summary> */
+    /** <summary>How the roll within a tier is narrowed and leaned.</summary> */
     [Serializable]
     public sealed class SelectionSettings
     {
@@ -18,6 +18,9 @@ namespace UtilityAI
         [SerializeField, Tooltip("Top N: keep the N heaviest and any tied with the last. 0 or less keeps all.")]
         private int topN = 1;
 
+        [SerializeField, Min(0f), Tooltip("Multiplies the weight of the running or last committed option. 1: no lean.")]
+        private float inertia = 1f;
+
         #endregion
 
         #region Properties
@@ -30,6 +33,9 @@ namespace UtilityAI
 
         /** <summary>How many are kept under Top N.</summary> */
         public int TopN { get => topN; set => topN = value; }
+
+        /** <summary>The multiplier on the running option, or with none running the last committed one.</summary> */
+        public float Inertia { get => inertia; set => inertia = value; }
 
         #endregion
     }

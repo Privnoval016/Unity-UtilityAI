@@ -30,6 +30,7 @@ namespace UtilityAI
             public float Weight;
             public bool Live;
             public bool Forced;
+            public bool Held;
             public bool Rolls;
         }
 
@@ -44,6 +45,7 @@ namespace UtilityAI
             public OptionChain Prefix;
             public int Depth;
             public int Fallback;
+            public int Held;
             public int Rolled;
             public float Total;
 
@@ -186,10 +188,11 @@ namespace UtilityAI
             }
 
             candidate.Tier = option.Tier + boost + tierShift;
-            candidate.Weight = finite ? Clamp(modifiedWeight) : 0f;
 
             var drop = DropReason.None;
             var left = 0f;
+            var factor = 1d;
+            var inertia = 1f;
             if (disabled)
             {
                 drop = DropReason.Disabled;
@@ -197,27 +200,91 @@ namespace UtilityAI
             }
             else if (!isFallback && !candidate.Forced)
             {
-                drop = Bar(call, frame, candidate, finite, out left);
+                drop = Bar(call, frame, candidate, out left);
+            }
+
+            if (drop == DropReason.None && !isFallback)
+            {
+                factor = Factors(call, frame, candidate, ref finite);
+                if (!candidate.Forced) inertia = Inertia(call, frame, candidate.Chain);
+                finite &= IsFinite(inertia);
+            }
+
+            candidate.Weight = finite ? Clamp(modifiedWeight * factor * inertia) : 0f;
+            if (drop == DropReason.None && !isFallback && !candidate.Forced)
+            {
+                if (!finite) drop = DropReason.NonFiniteWeight;
+                else if (candidate.Weight <= 0f) drop = DropReason.ZeroWeight;
             }
 
             if (drop == DropReason.None) drop = Open(call, frame, ref candidate);
 
             if (candidate.Forced && candidate.Weight <= 0f) candidate.Weight = 1f;
             candidate.Live = drop == DropReason.None && (!isFallback || candidate.Forced);
+            candidate.Held = candidate.Live && IsHeld(call, candidate);
             if (isFallback && drop == DropReason.None) frame.Fallback = frame.Candidates.Count;
-            if (record != null) Write(record, candidate, boost, drop, left);
+            if (record != null)
+            {
+                Write(record, candidate, boost, drop, left);
+                record.Factor = (float)factor;
+                record.Inertia = inertia;
+            }
+
             frame.Candidates.Add(candidate);
         }
 
-        private static DropReason Bar(in Call call, Frame frame, in Candidate candidate, bool finite, out float left)
+        private static DropReason Bar(in Call call, Frame frame, in Candidate candidate, out float left)
         {
             left = 0f;
             var option = candidate.Option;
             if (option.Gate != null && !option.Gate.Evaluate(call.Context)) return DropReason.GateFalse;
-            var limit = call.Memory.CheckLimits(option.Limits, frame.Prefix, candidate.Chain, out left);
-            if (limit != DropReason.None) return limit;
-            if (!finite) return DropReason.NonFiniteWeight;
-            return candidate.Weight > 0f ? DropReason.None : DropReason.ZeroWeight;
+            return call.Memory.CheckLimits(option.Limits, frame.Prefix, candidate.Chain, out left);
+        }
+
+        private static double Factors(in Call call, Frame frame, in Candidate candidate, ref bool finite)
+        {
+            var considerations = candidate.Option.Considerations;
+            if (considerations.Count == 0) return 1d;
+
+            var history = call.Memory.HistoryOf(candidate.Chain.Path);
+            var product = 1d;
+            for (var i = 0; i < considerations.Count; i++)
+            {
+                var consideration = considerations[i];
+                if (consideration == null)
+                {
+                    frame.Reasoner.WarnMissingConsideration();
+                    candidate.Record?.Factors.Add(new FactorRecord("Missing consideration", 1f));
+                    continue;
+                }
+
+                var value = consideration.Evaluate(call.Context, history);
+                if (IsFinite(value)) value = value < 0f ? 0f : value > 1f ? 1f : value;
+                else
+                {
+                    finite = false;
+                    value = 0f;
+                }
+
+                product *= value;
+                candidate.Record?.Factors.Add(new FactorRecord(consideration.Label, value));
+            }
+
+            return product;
+        }
+
+        private static float Inertia(in Call call, Frame frame, OptionChain chain)
+        {
+            if (!call.Memory.IsCurrent(chain)) return 1f;
+            return (call.Settings?.Selection ?? frame.Reasoner.Selection).Inertia;
+        }
+
+        private static bool IsHeld(in Call call, in Candidate candidate)
+        {
+            if (!call.Memory.IsRunning(candidate.Chain)) return false;
+            if (candidate.Child != null && candidate.Child.Held >= 0) return true;
+            var time = candidate.Option.CommitTime;
+            return time > 0f && call.Memory.HistoryOf(candidate.Chain.Path).SecondsSinceChosen < time;
         }
 
         private static DropReason Open(in Call call, Frame frame, ref Candidate candidate)
@@ -271,7 +338,6 @@ namespace UtilityAI
             record.TierBoost = boost;
             record.Tier = candidate.Tier;
             record.BaseWeight = candidate.Option.Weight;
-            record.Factor = 1f;
             record.FinalWeight = candidate.Weight;
             record.Drop = drop;
             record.DropAmount = left;
@@ -289,16 +355,23 @@ namespace UtilityAI
                 if (list[i].Tier > top) top = list[i].Tier;
             }
 
+            frame.Held = -1;
+            for (var i = 0; !forced && frame.Held < 0 && i < list.Count; i++)
+                if (list[i].Held && list[i].Tier == top)
+                    frame.Held = i;
+
             var best = 0f;
             for (var i = 0; i < list.Count; i++)
             {
                 var candidate = list[i];
-                candidate.Rolls = candidate.Live && (forced ? candidate.Forced : candidate.Tier == top);
+                candidate.Rolls = candidate.Live && (forced ? candidate.Forced
+                    : frame.Held >= 0 ? i == frame.Held : candidate.Tier == top);
                 if (candidate.Rolls && candidate.Weight > best) best = candidate.Weight;
                 list[i] = candidate;
             }
 
-            if (!forced) Cut(call.Settings?.Selection ?? frame.Reasoner.Selection, list, best);
+            if (frame.Held >= 0 && list[frame.Held].Record != null) list[frame.Held].Record.Held = true;
+            if (!forced && frame.Held < 0) Cut(call.Settings?.Selection ?? frame.Reasoner.Selection, list, best);
 
             frame.Rolled = 0;
             frame.Total = 0f;

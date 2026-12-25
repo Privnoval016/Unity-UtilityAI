@@ -27,6 +27,18 @@ namespace UtilityAI.Tests
             gated.Gate = new Fact("on");
             gated.TierBoosts.Add(new TierBoost<ProbeContext>(new Fact("boost"), 3));
             gated.Limits.CooldownCommits = 4;
+            gated.CommitTime = 2.5f;
+            gated.Considerations.Add(new CurveConsideration<ProbeContext>(new ConstantReading<ProbeContext>(3f), 2f, 6f,
+                new PowerCurve(3f) { Inverted = true }));
+            gated.Considerations.Add(new CurveConsideration<ProbeContext>(new ConstantReading<ProbeContext>(0.5f), 0f, 1f,
+                new LogisticCurve(0.2f, 7f)));
+            gated.Considerations.Add(new CurveConsideration<ProbeContext>(new TimesChosen<ProbeContext>(), 0f, 4f,
+                new StepCurve(0f)));
+            gated.Considerations.Add(new CurveConsideration<ProbeContext>(new DecisionsSinceChosen<ProbeContext>(),
+                new CustomCurve(AnimationCurve.Linear(0f, 0f, 1f, 0.5f))));
+            gated.Considerations.Add(new CurveConsideration<ProbeContext>(new SecondsSinceChosen<ProbeContext>()));
+            gated.Considerations.Add(new ConditionConsideration<ProbeContext>(new Fact("on"), 0.9f, 0.1f));
+            _original.Reasoner.Selection.Inertia = 1.5f;
             _original.Reasoner.Options.Add(gated);
             _original.Reasoner.Options.Add(Probe.Parent("parent", Probe.Reasoner(Probe.Option("inner"))));
 
@@ -39,6 +51,16 @@ namespace UtilityAI.Tests
             Assert.That(options[0].Limits.CooldownCommits, Is.EqualTo(4), "The limits are kept.");
             Assert.That(options[0].TierBoosts, Has.Count.EqualTo(1), "The tier boost is kept.");
             Assert.That(options[0].Action, Is.Not.SameAs(gated.Action), "The copy holds its own action.");
+
+            Assert.That(options[0].CommitTime, Is.EqualTo(2.5f), "The commit time is kept.");
+            Assert.That(_copy.Reasoner.Selection.Inertia, Is.EqualTo(1.5f), "Inertia is kept.");
+            Assert.That(options[0].Considerations, Has.Count.EqualTo(gated.Considerations.Count));
+            var holding = new ProbeContext();
+            holding.Facts.Add("on");
+            for (var i = 0; i < gated.Considerations.Count; i++)
+                Assert.That(options[0].Considerations[i].Evaluate(holding, OptionHistory.Never),
+                    Is.EqualTo(gated.Considerations[i].Evaluate(holding, OptionHistory.Never)).Within(1e-5f),
+                    $"Consideration {i} is kept with its reading, range and curve.");
 
             var context = new ProbeContext();
             var memory = Probe.Memory();

@@ -36,6 +36,12 @@ namespace UtilityAI
         [SerializeField, Min(0f), Tooltip("The share of the roll within a tier. 0 is never chosen.")]
         private float weight = 1f;
 
+        [SerializeReference, SubclassPicker, Tooltip("Factors multiplied into the weight.")]
+        private List<IConsideration<TContext>> considerations = new();
+
+        [SerializeField, Min(0f), Tooltip("Seconds a lasting action is held against its own tier. 0: not held.")]
+        private float commitTime;
+
         [SerializeField, Tooltip("When the option is barred by its own history.")]
         private OptionLimits limits = new();
 
@@ -72,6 +78,12 @@ namespace UtilityAI
 
         /** <summary>The base weight.</summary> */
         public float Weight { get => weight; set => weight = value; }
+
+        /** <summary>The factors on the weight.</summary> */
+        public List<IConsideration<TContext>> Considerations => considerations ??= new List<IConsideration<TContext>>();
+
+        /** <summary>Seconds the running action is held, from its beginning.</summary> */
+        public float CommitTime { get => commitTime; set => commitTime = value; }
 
         /** <summary>The limits from the option's history.</summary> */
         public OptionLimits Limits => limits ??= new OptionLimits();
