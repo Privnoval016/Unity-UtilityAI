@@ -45,17 +45,19 @@ namespace UtilityAI.EditorTools
                 var option = options[i];
                 if (option == null)
                 {
-                    messages.Add(new ValidationMessage(path, $"Option {i + 1} is empty. Remove the entry."));
+                    messages.Add(new ValidationMessage(Above(path), $"Option {i + 1} is empty. Remove the entry.", i));
                     continue;
                 }
 
                 var where = path + Name(option);
+                var first = messages.Count;
                 CheckId(options, i, where, messages);
                 CheckLimitIds(option, ids, where, messages);
                 if (!reasoner.AuthoredActionSubjects.IsSet) CheckShadowed(options, option, where, messages);
                 CheckShared(option, where, shared, holders, messages);
                 CheckOption(option, where, messages);
                 CheckChild(option, where, above, messages);
+                for (var j = first; j < messages.Count; j++) messages[j] = messages[j].At(i);
             }
 
             above.RemoveAt(above.Count - 1);
@@ -68,33 +70,36 @@ namespace UtilityAI.EditorTools
             var fallbacks = 0;
             var ungated = false;
             var only = default(IAuthoredOption);
+            var onlyIndex = -1;
             for (var i = 0; i < options.Count; i++)
             {
                 var option = options[i];
                 if (option == null) continue;
                 only = option;
+                onlyIndex = i;
                 if (option.IsFallback) fallbacks++;
                 else if (!option.AuthoredGate.IsSet) ungated = true;
             }
 
             for (var i = 0; i < sources.Count; i++)
                 if (!sources[i].IsSet)
-                    messages.Add(new ValidationMessage(path, $"Source {i + 1} is empty. Pick a type or remove it."));
+                    messages.Add(new ValidationMessage(Above(path), $"Source {i + 1} is empty. Pick a type or remove it."));
 
             if (fallbacks == 0 && !ungated && sources.Count == 0)
-                messages.Add(new ValidationMessage(path,
+                messages.Add(new ValidationMessage(Above(path),
                     "No fallback and nothing ungated, so it can choose nothing. Mark a fallback or clear one gate."));
             if (reasoner.Order != ChoiceOrder.OptionFirst && !HasSubjects(reasoner))
-                messages.Add(new ValidationMessage(path,
+                messages.Add(new ValidationMessage(Above(path),
                     "Its order chooses by subject but nothing gives one. Give options Subjects, set Action Subjects, or use Option First."));
             if (fallbacks > 1)
-                messages.Add(new ValidationMessage(path, "More than one fallback. Clear the flag on all but one."));
+                messages.Add(new ValidationMessage(Above(path), "More than one fallback. Clear Fallback on all but one."));
             if (options.Count == 1 && sources.Count == 0 && only != null && only.Limits.MostInARow == 1)
                 messages.Add(new ValidationMessage(path + Name(only),
-                    "Most In A Row 1 on the only option leaves every other decision empty. Raise it or add an option."));
+                    "has Most In A Row 1 as the only option, leaving every other decision empty. Raise it or add an option.",
+                    onlyIndex));
         }
 
-        private static bool HasSubjects(IAuthoredReasoner reasoner)
+        public static bool HasSubjects(IAuthoredReasoner reasoner)
         {
             if (reasoner.AuthoredActionSubjects.IsSet || reasoner.AuthoredSources.Count > 0) return true;
             var options = reasoner.AuthoredOptions;
@@ -110,7 +115,7 @@ namespace UtilityAI.EditorTools
             var id = options[index].Id;
             if (string.IsNullOrEmpty(id))
             {
-                messages.Add(new ValidationMessage(where, "Has no id. Copy the option and remove this one."));
+                messages.Add(new ValidationMessage(where, "has no id. Give it a new one.", needsId: true));
                 return;
             }
 
@@ -118,7 +123,7 @@ namespace UtilityAI.EditorTools
                 if (options[i] != null && options[i].Id == id)
                 {
                     messages.Add(new ValidationMessage(where,
-                        $"Has the same id as '{Name(options[i])}'. Copy the option and remove this one."));
+                        $"has the same id as '{Name(options[i])}'. Give it a new one.", needsId: true));
                     return;
                 }
         }
@@ -138,7 +143,7 @@ namespace UtilityAI.EditorTools
                 var id = named[i];
                 if (!string.IsNullOrEmpty(id) && (id.Contains(":") || ids.Exists(choice => choice.Id == id))) continue;
                 messages.Add(new ValidationMessage(where,
-                    $"{field} entry {i + 1} names no option here. Pick an option or remove the entry."));
+                    $"has {field} entry {i + 1}, which names no option here. Pick an option or remove the entry."));
             }
         }
 
@@ -157,7 +162,7 @@ namespace UtilityAI.EditorTools
                 if (other == null || ReferenceEquals(other, option) || !AlwaysUsable(other)) continue;
                 if (other.Tier <= highest) continue;
                 messages.Add(new ValidationMessage(where,
-                    $"Can never win: '{Name(other)}' is always usable in a higher tier. Raise this tier, or gate or limit '{Name(other)}'."));
+                    $"can never win: '{Name(other)}' is always usable in a higher tier. Raise this tier, or gate or limit '{Name(other)}'."));
                 return;
             }
         }
@@ -202,7 +207,8 @@ namespace UtilityAI.EditorTools
             if (held >= 0)
             {
                 messages.Add(new ValidationMessage(where,
-                    $"Its {field} is the same instance as one on '{holders[held]}', so editing one edits both. Pick its type again."));
+                    $"has a {field} that is the same instance as one on '{holders[held]}', so editing one edits both. Pick its type again.",
+                    advanced: field == "subjects" || field == "subject worth"));
                 return;
             }
 
@@ -213,12 +219,12 @@ namespace UtilityAI.EditorTools
         private static void CheckOption(IAuthoredOption option, string where, List<ValidationMessage> messages)
         {
             if (!option.AuthoredAction.IsSet && option.AuthoredChild == null && option.AuthoredChildAsset == null)
-                messages.Add(new ValidationMessage(where, "Does nothing. Give it an action or a child."));
+                messages.Add(new ValidationMessage(where, "does nothing. Give it an action or a child."));
 
             for (var i = 0; i < option.AuthoredBoosts.Count; i++)
                 if (option.AuthoredBoosts[i] == null || !option.AuthoredBoosts[i].AuthoredCondition.IsSet)
                     messages.Add(new ValidationMessage(where,
-                        $"Tier boost {i + 1} has no condition, so it never applies. Pick one or remove the boost."));
+                        $"has tier boost {i + 1} with no condition, so it never applies. Pick one or remove the boost."));
 
             var considerations = option.AuthoredConsiderations;
             for (var i = 0; i < considerations.Count; i++)
@@ -228,29 +234,31 @@ namespace UtilityAI.EditorTools
         private static void CheckConsideration(AuthoredPart consideration, int number, string where,
             List<ValidationMessage> messages)
         {
-            var name = $"Consideration {number}";
             if (!consideration.IsSet)
             {
-                messages.Add(new ValidationMessage(where, $"{name} is empty. Pick a type or remove it."));
+                messages.Add(new ValidationMessage(where,
+                    $"has an empty consideration {number}. Pick a type or remove it."));
                 return;
             }
 
             var conditional = consideration.Capability<IConditionalConsideration>();
-            if (conditional != null && !conditional.AuthoredCondition.IsSet)
-                messages.Add(new ValidationMessage(where, $"{name} has no condition. Pick one."));
-
             var ranged = consideration.Capability<IRangedConsideration>();
+            var label = conditional?.AuthoredLabel ?? ranged?.AuthoredLabel;
+            var has = "has consideration " + (string.IsNullOrEmpty(label) ? number.ToString() : $"'{label}'");
+            if (conditional != null && !conditional.AuthoredCondition.IsSet)
+                messages.Add(new ValidationMessage(where, $"{has} with no condition. Pick one."));
+
             if (ranged == null) return;
             if (!ranged.AuthoredReading.IsSet)
-                messages.Add(new ValidationMessage(where, $"{name} has no reading. Pick one."));
+                messages.Add(new ValidationMessage(where, $"{has} with no reading. Pick one."));
             if (ranged.Min > ranged.Max)
                 messages.Add(new ValidationMessage(where,
-                    $"{name}'s Min is above its Max and they are swapped. Swap them, or invert the curve."));
+                    $"{has} whose Min is above Max. Swap them, or invert the curve."));
             else if (ranged.Min == ranged.Max)
                 messages.Add(new ValidationMessage(where,
-                    $"{name}'s Min equals its Max, so it is a step there. Widen the range."));
+                    $"{has} whose Min equals Max, so it is a step there. Widen the range."));
             if (new AuthoredPart(ranged.Curve).Capability<IAuthoredCurve>()?.IsBlank == true)
-                messages.Add(new ValidationMessage(where, $"{name}'s curve has no keys and reads as 1. Draw it."));
+                messages.Add(new ValidationMessage(where, $"{has} whose curve has no keys and reads as 1. Draw it."));
         }
 
         private static void CheckChild(IAuthoredOption option, string where, List<IAuthoredReasoner> above,
@@ -259,12 +267,14 @@ namespace UtilityAI.EditorTools
             var child = option.AuthoredChildAsset ?? option.AuthoredChild;
             if (child == null) return;
             if (above.ReferenceIndexOf(child) >= 0)
-                messages.Add(new ValidationMessage(where, "Reaches itself and is dropped. Point its child elsewhere."));
+                messages.Add(new ValidationMessage(where, "reaches itself and is dropped. Point its child elsewhere."));
             else if (above.Count >= MaxDepth)
-                messages.Add(new ValidationMessage(where, "Nests deeper than eight reasoners. Flatten the choices."));
+                messages.Add(new ValidationMessage(where, "nests deeper than eight reasoners. Flatten the choices."));
             else if (option.AuthoredChildAsset == null)
                 Check(child, where + "/", above, messages);
         }
+
+        private static string Above(string path) => path.TrimEnd('/');
 
         private static string Name(IAuthoredOption option) =>
             string.IsNullOrEmpty(option.Label) ? "Unnamed option" : option.Label;

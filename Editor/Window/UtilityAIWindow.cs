@@ -172,7 +172,7 @@ namespace UtilityAI.EditorTools
             {
                 if (!AgentNames.Matches(_feed.Names[i], _search)) continue;
                 shown.Add(_feed.Agents[i].Source);
-                names.Add(_feed.Names[i]);
+                names.Add(MenuText.Safe(_feed.Names[i]));
             }
 
             var held = shown.IndexOf(agent.Source);
@@ -188,7 +188,8 @@ namespace UtilityAI.EditorTools
                 GUILayout.Label(new GUIContent(agent.Description, agent.Description), EditorStyles.miniLabel);
             var notice = WindowMessage.For(agent);
             if (notice.Length > 0) EditorGUILayout.HelpBox(notice, MessageType.Info);
-            for (var i = 0; i < agent.Records.Count; i++) _records.Draw(agent.Records[i], width - 16f);
+            var opened = RecordText.NewestDecision(agent.Records);
+            for (var i = 0; i < agent.Records.Count; i++) _records.Draw(agent.Records[i], width - 16f, i == opened);
             EditorGUILayout.EndScrollView();
         }
 

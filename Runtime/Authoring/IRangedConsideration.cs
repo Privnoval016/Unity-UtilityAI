@@ -5,6 +5,9 @@ namespace UtilityAI
     /** <summary>Optional on a consideration: it places a reading in a range and shapes it by a curve.</summary> */
     public interface IRangedConsideration
     {
+        /** <summary>The written label; empty when none was.</summary> */
+        string AuthoredLabel { get; }
+
         /** <summary>The low end of the range.</summary> */
         float Min { get; }
 

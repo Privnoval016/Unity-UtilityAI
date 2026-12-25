@@ -17,6 +17,16 @@ namespace UtilityAI.EditorTools
             return choices;
         }
 
+        /** <summary>What a limit's entry shows for the id it holds.</summary> */
+        public static string Shown(List<IdChoice> choices, string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "Pick an option";
+            for (var i = 0; i < choices.Count; i++)
+                if (choices[i].Id == id)
+                    return choices[i].Label;
+            return "Missing: " + id;
+        }
+
         #endregion
 
         #region Helpers
@@ -31,7 +41,7 @@ namespace UtilityAI.EditorTools
                 var option = options[i];
                 if (option == null || string.IsNullOrEmpty(option.Id)) continue;
                 var id = idPath + option.Id;
-                var label = labelPath + option.Label;
+                var label = labelPath + MenuText.Safe(option.Label);
                 choices.Add(new IdChoice(id, label));
                 Add(option.AuthoredChildAsset ?? option.AuthoredChild, id + "/", label + "/", depth + 1, choices);
             }

@@ -34,6 +34,9 @@ namespace UtilityAI.EditorTools
             return samples;
         }
 
+        /** <summary>Whether a mark there says anything: not when it sits on an edge of the plot.</summary> */
+        public static bool ShowsMarker(float across) => across > 0.001f && across < 0.999f;
+
         /** <summary>Where a reading falls across the samples, 0 to 1.</summary> */
         public float Across(float reading) => Mathf.InverseLerp(From, To, reading);
 

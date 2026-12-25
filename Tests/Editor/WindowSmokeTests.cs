@@ -42,11 +42,11 @@ namespace UtilityAI.EditorTools.Tests
             _window.Refresh();
 
             Draw();
-            Assert.That(_window.DrawnRows, Is.Zero, "Folded, no candidate is drawn.");
+            Assert.That(_window.DrawnRows, Is.EqualTo(3), "The newest record starts open.");
 
-            _window.SetAllOpen(true);
+            _window.SetAllOpen(false);
             Draw();
-            Assert.That(_window.DrawnRows, Is.EqualTo(3));
+            Assert.That(_window.DrawnRows, Is.Zero, "Folded, no candidate is drawn.");
         }
 
         #endregion

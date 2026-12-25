@@ -10,6 +10,10 @@ namespace UtilityAI.EditorTools
 
         internal override void Paint(Painter painter, SerializedProperty property)
         {
+            if (property.depth == 0
+                && new AuthoredPart(property.serializedObject.targetObject).Capability<IAuthoredReasonerAsset>() != null)
+                painter.State.StartOpen(property);
+
             var row = painter.Line();
             if (painter.Drawing)
                 property.isExpanded = EditorGUI.Foldout(row, property.isExpanded, FieldView.Label(property), true);

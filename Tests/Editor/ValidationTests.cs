@@ -34,7 +34,7 @@ namespace UtilityAI.EditorTools.Tests
         public void AShadowedOption_IsFound()
         {
             var high = Probe.Option("high", 1f, 1);
-            AssertFound(Probe.Reasoner(Probe.Option("low"), high), "Can never win");
+            AssertFound(Probe.Reasoner(Probe.Option("low"), high), "can never win");
 
             high.Gate = new Fact("on");
             Assert.That(ReasonerValidation.Validate(Probe.Reasoner(Probe.Option("low"), high)), Is.Empty,
@@ -64,7 +64,7 @@ namespace UtilityAI.EditorTools.Tests
 
             AssertFound(Probe.Reasoner(Probe.Option("a"), Probe.Option("a")), "same id");
             AssertFound(Probe.Reasoner(Probe.Option("a"), unknown), "names no option");
-            AssertFound(Probe.Reasoner(Probe.Option(string.Empty)), "Has no id");
+            AssertFound(Probe.Reasoner(Probe.Option(string.Empty)), "has no id");
         }
 
         [Test]
@@ -110,8 +110,8 @@ namespace UtilityAI.EditorTools.Tests
 
             foreach (var text in new[]
                      {
-                         "Does nothing", "Consideration 1 is empty", "has no reading", "has no condition. Pick",
-                         "Tier boost 1", "Option 2 is empty", "Source 1 is empty"
+                         "does nothing", "empty consideration 1", "with no reading", "with no condition",
+                         "tier boost 1", "Option 2 is empty", "Source 1 is empty"
                      })
                 AssertFound(reasoner, text);
         }
@@ -127,9 +127,9 @@ namespace UtilityAI.EditorTools.Tests
                 new CustomCurve(new AnimationCurve())));
             var reasoner = Probe.Reasoner(option);
 
-            AssertFound(reasoner, "Consideration 1's Min is above");
-            AssertFound(reasoner, "Consideration 2's Min equals");
-            AssertFound(reasoner, "Consideration 3's curve has no keys");
+            AssertFound(reasoner, "consideration 1 whose Min is above");
+            AssertFound(reasoner, "consideration 2 whose Min equals");
+            AssertFound(reasoner, "consideration 3 whose curve has no keys");
         }
 
         [Test]
@@ -139,7 +139,7 @@ namespace UtilityAI.EditorTools.Tests
             inner.Action = null;
             var reasoner = Probe.Reasoner(Probe.Parent("outer", Probe.Reasoner(inner)));
 
-            var found = ReasonerValidation.Validate(reasoner).Single(message => message.Text.Contains("Does nothing"));
+            var found = ReasonerValidation.Validate(reasoner).Single(message => message.Text.Contains("does nothing"));
 
             Assert.That(found.Where, Is.EqualTo("outer/inner"));
         }
@@ -150,7 +150,7 @@ namespace UtilityAI.EditorTools.Tests
             var reasoner = Probe.Reasoner(Probe.Option("a"));
             reasoner.Options.Add(Probe.Parent("again", reasoner));
 
-            AssertFound(reasoner, "Reaches itself");
+            AssertFound(reasoner, "reaches itself");
         }
 
         #endregion

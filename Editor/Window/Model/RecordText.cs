@@ -25,6 +25,15 @@ namespace UtilityAI.EditorTools
             return text.ToString();
         }
 
+        /** <summary>The newest record that is a reasoner's own decision (not an outside choice), which the window opens; -1 for none.</summary> */
+        public static int NewestDecision(IReadOnlyList<DecisionRecord> records)
+        {
+            for (var i = 0; i < records.Count; i++)
+                if (records[i].Kind != DecisionKind.External)
+                    return i;
+            return -1;
+        }
+
         #endregion
 
         #region Helpers

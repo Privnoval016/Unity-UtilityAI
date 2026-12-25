@@ -55,6 +55,8 @@ namespace UtilityAI
         /** <summary>The shape over the range.</summary> */
         public IResponseCurve Curve { get => curve; set => curve = value; }
 
+        string IRangedConsideration.AuthoredLabel => label;
+
         AuthoredPart IRangedConsideration.AuthoredReading => new(reading);
 
         string IRangedConsideration.Unit => reading?.Unit ?? string.Empty;

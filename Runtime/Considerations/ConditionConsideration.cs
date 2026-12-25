@@ -36,6 +36,8 @@ namespace UtilityAI
         /** <summary>The name shown in records.</summary> */
         public string Label { get => string.IsNullOrEmpty(label) ? "Condition" : label; set => label = value; }
 
+        string IConditionalConsideration.AuthoredLabel => label;
+
         AuthoredPart IConditionalConsideration.AuthoredCondition => new(condition);
 
         #endregion

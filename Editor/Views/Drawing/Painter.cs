@@ -9,11 +9,13 @@ namespace UtilityAI.EditorTools
      */
     internal sealed class Painter
     {
+        public const float SectionGap = 6f;
         private const float Indentation = 14f;
 
         #region Private Fields
 
         private readonly float _top;
+        private readonly float _column;
         private float _x;
         private float _width;
         private float _y;
@@ -51,6 +53,7 @@ namespace UtilityAI.EditorTools
             _x = area.x;
             _width = area.width;
             _y = _top = area.y;
+            _column = LabelColumn.At(area.x, area.width);
             Drawing = drawing;
             State = state;
         }
@@ -70,9 +73,16 @@ namespace UtilityAI.EditorTools
         /** <summary>Keeps space at the right of the next row for buttons.</summary> */
         public void Reserve(float width) => _reserved = width;
 
+        /** <summary>The label width that puts a row's value in this draw's column.</summary> */
+        public float LabelWidth(Rect row) => LabelColumn.LabelWidth(_column, row.x, row.width);
+
+        /** <summary>A gap before the next row.</summary> */
+        public void Space(float height) => _y += height;
+
         /** <summary>A bold heading.</summary> */
         public void Header(string text)
         {
+            Space(SectionGap);
             var row = Line();
             if (Drawing) EditorGUI.LabelField(row, text, EditorStyles.boldLabel);
         }

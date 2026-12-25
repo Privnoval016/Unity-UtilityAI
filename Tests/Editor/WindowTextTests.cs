@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -47,6 +48,19 @@ namespace UtilityAI.EditorTools.Tests
 
             agent.Log.RecordExternal("wait", "no time");
             Assert.That(RecordHeadline.Of(agent.Log[0]), Is.EqualTo("Outside the reasoner: wait (no time)"));
+        }
+
+        [Test]
+        public void TheNewestDecision_IsOpened_PassingOutsideChoices()
+        {
+            var agent = new MadeAgent("a");
+            Probe.Reasoner(Probe.Option("strike")).Decide(new ProbeContext(), agent.Memory, new ScriptedRandom());
+            agent.Log.RecordExternal("charged", "held");
+            var records = new List<DecisionRecord> { agent.Log[0], agent.Log[1] };
+
+            Assert.That(RecordText.NewestDecision(records), Is.EqualTo(1), "An outside choice is passed for the decision under it.");
+            Assert.That(RecordText.NewestDecision(new List<DecisionRecord> { agent.Log[0] }), Is.EqualTo(-1), "Only outside choices: none opens.");
+            Assert.That(RecordText.NewestDecision(new List<DecisionRecord>()), Is.EqualTo(-1));
         }
 
         [Test]

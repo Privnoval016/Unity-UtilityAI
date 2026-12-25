@@ -1,36 +1,40 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
 namespace UtilityAI.EditorTools
 {
-    /** <summary>An option: one line folded; unfolded, when, weight, limits and the rest.</summary> */
+    /** <summary>An option: one line folded; unfolded, what it does, when, how much, its limits and the rest.</summary> */
     internal static class OptionView
     {
+        private const float NewIdWidth = 60f;
+
         #region Public API
 
         /** <summary>Draws one option.</summary> */
         public static void Draw(Painter painter, SerializedProperty option)
         {
+            var messages = Messages(painter, option);
             var row = painter.Line();
             if (painter.Drawing)
             {
                 var headline = painter.State.Cached(option, "headline",
                     () => OptionText.Headline(AuthoredModel.Of<IAuthoredOption>(option)));
-                option.isExpanded = EditorGUI.Foldout(row, option.isExpanded, new GUIContent(headline, headline), true);
+                option.isExpanded = ClippedFoldout.Draw(row, option.isExpanded, headline, atFault: messages.Count > 0);
             }
 
             if (!option.isExpanded) return;
             painter.Indent();
-            var messages = painter.State.Cached(option, "messages",
-                () => ReasonerValidation.ValidateOption(AuthoredModel.Of<IAuthoredOption>(option)));
-            foreach (var message in messages) painter.Warning(message.Text);
+            var child = option.FindPropertyRelative("child").managedReferenceValue != null;
+            var own = child ? messages.FindAll(message => !message.Nested) : messages;
+            foreach (var message in own) Problem(painter, option, message);
 
             FieldView.Named(painter, option, "label");
-            FieldView.Named(painter, option, "action");
+            Does(painter, option);
             When(painter, option);
             Weight(painter, option);
             Limits(painter, option.FindPropertyRelative("limits"));
-            Advanced(painter, option);
+            Advanced(painter, option, own);
             painter.Outdent();
         }
 
@@ -38,17 +42,57 @@ namespace UtilityAI.EditorTools
 
         #region Helpers
 
+        private static List<ValidationMessage> Messages(Painter painter, SerializedProperty option)
+        {
+            var reasoner = painter.State.Reasoner;
+            if (reasoner == null)
+                return painter.State.Cached(option, "messages",
+                    () => ReasonerValidation.ValidateOption(AuthoredModel.Of<IAuthoredOption>(option)));
+
+            var index = PathIndex.Of(option.propertyPath);
+            return reasoner.Messages.FindAll(message => message.Option == index);
+        }
+
+        private static void Problem(Painter painter, SerializedProperty option, ValidationMessage message)
+        {
+            painter.Warning(message.ToString());
+            if (!message.NeedsId) return;
+            var row = painter.Line();
+            if (!painter.Drawing) return;
+            var button = new Rect(row.xMax - NewIdWidth, row.y, NewIdWidth, row.height);
+            if (!GUI.Button(button, "New id", EditorStyles.miniButton)) return;
+            ListEditing.NewId(option);
+            option.serializedObject.ApplyModifiedProperties();
+        }
+
+        private static void Does(Painter painter, SerializedProperty option)
+        {
+            painter.Header("Does");
+            var child = option.FindPropertyRelative("child");
+            var asset = option.FindPropertyRelative("childAsset");
+            if (child.managedReferenceValue == null && asset.objectReferenceValue == null)
+                FieldView.Named(painter, option, "action");
+            FieldView.Draw(painter, child);
+            FieldView.Draw(painter, asset);
+        }
+
         private static void When(Painter painter, SerializedProperty option)
         {
             painter.Header("When");
             FieldView.Named(painter, option, "gate");
             FieldView.Named(painter, option, "tier");
             var boosts = option.FindPropertyRelative("tierBoosts");
-            ListView.Draw(painter, boosts, FieldView.Label(boosts), FieldView.Children, boost =>
-            {
-                boost.FindPropertyRelative("condition").managedReferenceValue = null;
-                boost.FindPropertyRelative("amount").intValue = 1;
-            });
+            ListView.Draw(painter, boosts, FieldView.Label(boosts),
+                (rows, boost) => FieldView.Children(rows, boost, FieldNames.Boost),
+                boost => EntryTitles.Boost(
+                    new AuthoredPart(boost.FindPropertyRelative("condition").managedReferenceValue),
+                    boost.FindPropertyRelative("amount").intValue),
+                boost =>
+                {
+                    boost.FindPropertyRelative("condition").managedReferenceValue = null;
+                    boost.FindPropertyRelative("amount").intValue = 1;
+                }, folds: false);
+            FieldView.Named(painter, option, "isFallback");
         }
 
         private static void Weight(Painter painter, SerializedProperty option)
@@ -56,7 +100,8 @@ namespace UtilityAI.EditorTools
             painter.Header("Weight and considerations");
             FieldView.Named(painter, option, "weight");
             var considerations = option.FindPropertyRelative("considerations");
-            ListView.Draw(painter, considerations, FieldView.Label(considerations));
+            ListView.Draw(painter, considerations, FieldView.Label(considerations), FieldView.Entry,
+                entry => EntryTitles.Consideration(new AuthoredPart(entry.managedReferenceValue)));
         }
 
         private static void Limits(Painter painter, SerializedProperty limits)
@@ -65,18 +110,20 @@ namespace UtilityAI.EditorTools
             FieldView.Named(painter, limits, "perLifetime");
             FieldView.Named(painter, limits, "cooldownCommits");
             FieldView.Named(painter, limits, "cooldownSeconds");
-            FieldView.Named(painter, limits, "cooldownFrom");
+            if (FieldModes.ShowsCooldownFrom(limits.FindPropertyRelative("cooldownCommits").intValue,
+                    limits.FindPropertyRelative("cooldownSeconds").floatValue))
+                FieldView.Named(painter, limits, "cooldownFrom");
             FieldView.Named(painter, limits, "mostInARow");
             Ids(painter, limits.FindPropertyRelative("onlyAfter"));
             Ids(painter, limits.FindPropertyRelative("neverAfter"));
         }
 
         private static void Ids(Painter painter, SerializedProperty ids) =>
-            ListView.Draw(painter, ids, FieldView.Label(ids), Id, added => added.stringValue = string.Empty);
+            ListView.Draw(painter, ids, FieldView.Label(ids), Id, reset: added => added.stringValue = string.Empty);
 
         private static void Id(Painter painter, SerializedProperty id)
         {
-            var choices = painter.State.Choices;
+            var choices = painter.State.Reasoner?.Choices;
             if (choices == null)
             {
                 FieldView.Draw(painter, id);
@@ -85,30 +132,56 @@ namespace UtilityAI.EditorTools
 
             var row = painter.Line();
             if (!painter.Drawing) return;
-            var held = choices.FindIndex(choice => choice.Id == id.stringValue);
-            var names = new string[choices.Count];
-            for (var i = 0; i < names.Length; i++) names[i] = choices[i].Label;
-            EditorGUI.BeginChangeCheck();
-            var picked = EditorGUI.Popup(row, held, names);
-            if (EditorGUI.EndChangeCheck() && picked >= 0) id.stringValue = choices[picked].Id;
+            var full = IdChoices.Shown(choices, id.stringValue);
+            var style = EditorStyles.popup;
+            var shown = TextFit.Trim(full, row.width - style.padding.horizontal,
+                part => style.CalcSize(new GUIContent(part)).x - style.padding.horizontal);
+            if (!EditorGUI.DropdownButton(row, new GUIContent(shown, full), FocusType.Keyboard, style)) return;
+
+            var menu = new GenericMenu();
+            var target = id.Copy();
+            foreach (var choice in choices)
+            {
+                var chosen = choice.Id;
+                menu.AddItem(new GUIContent(choice.Label), chosen == id.stringValue, () =>
+                {
+                    target.serializedObject.Update();
+                    target.stringValue = chosen;
+                    target.serializedObject.ApplyModifiedProperties();
+                });
+            }
+
+            menu.DropDown(row);
         }
 
-        private static void Advanced(Painter painter, SerializedProperty option)
+        private static void Advanced(Painter painter, SerializedProperty option, List<ValidationMessage> messages)
         {
-            var id = option.FindPropertyRelative("id");
+            var subjects = option.FindPropertyRelative("subjects");
+            var worth = option.FindPropertyRelative("subjectWeight");
+            var step = option.FindPropertyRelative("subjectStep");
+            var opens = FieldModes.OpensAdvanced(option.FindPropertyRelative("commitTime").floatValue,
+                subjects.managedReferenceValue != null, worth.managedReferenceValue != null, step.enumValueIndex != 0,
+                messages.Exists(message => message.Advanced));
+            var open = painter.State.IsOpen(option, "advanced", opens);
+
+            painter.Space(Painter.SectionGap);
             var row = painter.Line();
-            if (painter.Drawing) id.isExpanded = EditorGUI.Foldout(row, id.isExpanded, "Advanced", true);
-            if (!id.isExpanded) return;
+            if (painter.Drawing)
+            {
+                var now = EditorGUI.Foldout(row, open, "Advanced", true);
+                if (now != open) painter.State.SetOpen(option, "advanced", now);
+            }
+
+            if (!open) return;
+            var reasoner = painter.State.Reasoner;
+            var takes = reasoner == null || reasoner.SubjectsByAction || subjects.managedReferenceValue != null;
 
             painter.Indent();
-            using (new EditorGUI.DisabledScope(true)) FieldView.Draw(painter, id);
+            using (new EditorGUI.DisabledScope(true)) FieldView.Named(painter, option, "id");
             FieldView.Named(painter, option, "commitTime");
-            FieldView.Named(painter, option, "isFallback");
-            FieldView.Named(painter, option, "subjects");
-            FieldView.Named(painter, option, "subjectWeight");
-            FieldView.Named(painter, option, "subjectStep");
-            FieldView.Named(painter, option, "child");
-            FieldView.Named(painter, option, "childAsset");
+            FieldView.Draw(painter, subjects);
+            if (takes) FieldView.Draw(painter, worth);
+            if (reasoner == null || FieldModes.ShowsSubjectStep(reasoner.Order, takes)) FieldView.Draw(painter, step);
             painter.Outdent();
         }
 

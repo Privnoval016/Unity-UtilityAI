@@ -133,7 +133,8 @@ affects every generic consideration and reading closed over it: rename with care
 ## The editor
 
 - **Options** fold to one line (name, action, tier, weight, gate). Unfolded: When, Weight and considerations, Limits,
-  Advanced. Add, Copy (with a new id), move and remove are on each row.
+  Advanced. Add, duplicate (with a new id), move and remove are on each entry. A field that does nothing under the
+  current settings is hidden, and a section holding something set starts open.
 - **Considerations** preview their curve over the reading's range.
 - **Validation** shows inline, and *Tools > Privnoval > Utility AI > Validate Reasoner Assets* logs one line per
   finding in every reasoner asset. `ReasonerValidation.Validate` does the same for a test.

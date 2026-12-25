@@ -16,7 +16,7 @@ namespace UtilityAI.EditorTools
 
         #region Private Fields
 
-        private readonly HashSet<(DecisionRecord, int)> _open = new();
+        private readonly RecordFolds _folds = new();
         private readonly Dictionary<DecisionRecord, (string, List<CandidateRow>)> _made = new();
         private readonly Action<Action> _later;
 
@@ -35,18 +35,16 @@ namespace UtilityAI.EditorTools
         public RecordView(Action<Action> later) => _later = later;
 
         /** <summary>Unfolds or folds a record.</summary> */
-        public void SetOpen(DecisionRecord record, bool open) => Set((record, -1), open);
+        public void SetOpen(DecisionRecord record, bool open) => _folds.Set(record, -1, open);
 
         /** <summary>Forgets what was made for records no longer shown.</summary> */
         public void Forget() => _made.Clear();
 
-        /** <summary>Draws the record at the given width.</summary> */
-        public void Draw(DecisionRecord record, float width)
+        /** <summary>Draws the record at the given width; the newest starts open.</summary> */
+        public void Draw(DecisionRecord record, float width, bool newest)
         {
             var (headline, rows) = Made(record);
-            var key = (record, -1);
-            Fold(key, Line(0f), new GUIContent($"#{record.Number}  {headline}", headline), EditorStyles.foldout);
-            if (!_open.Contains(key)) return;
+            if (!Fold(record, -1, newest, Line(0f), $"#{record.Number}  {headline}", false)) return;
 
             var wide = width >= WideFrom;
             if (rows.Count > 0) Heading(Line(Indentation), wide);
@@ -79,17 +77,12 @@ namespace UtilityAI.EditorTools
             return row;
         }
 
-        private void Set((DecisionRecord, int) key, bool open)
+        private bool Fold(DecisionRecord record, int row, bool byDefault, Rect place, string text, bool bold)
         {
-            if (open) _open.Add(key);
-            else _open.Remove(key);
-        }
-
-        private void Fold((DecisionRecord, int) key, Rect row, GUIContent content, GUIStyle style)
-        {
-            var was = _open.Contains(key);
-            var now = EditorGUI.Foldout(row, was, content, true, style);
-            if (now != was) _later(() => Set(key, now));
+            var was = _folds.IsOpen(record, row, byDefault);
+            var now = ClippedFoldout.Draw(place, was, text, bold);
+            if (now != was) _later(() => _folds.Set(record, row, now));
+            return was;
         }
 
         private static void Columns(Rect row, bool wide, out Rect name, out Rect tier, out Rect weight, out Rect odds,
@@ -124,10 +117,7 @@ namespace UtilityAI.EditorTools
             name.x += indent - Indentation;
             name.width = Mathf.Max(0f, name.width - (indent - Indentation));
 
-            var key = (record, row.Index);
-            var style = new GUIStyle(EditorStyles.foldout);
-            if (row.Chosen) style.fontStyle = FontStyle.Bold;
-            Fold(key, name, new GUIContent(row.Name, row.Name), style);
+            var open = Fold(record, row.Index, false, name, row.Name, row.Chosen);
             GUI.Label(tier, row.Tier);
             GUI.Label(weight, row.Weight);
             GUI.Label(odds, row.Odds);
@@ -137,7 +127,7 @@ namespace UtilityAI.EditorTools
                 GUI.Label(reason, new GUIContent(row.Reason, row.Reason), EditorStyles.miniLabel);
             }
 
-            if (!_open.Contains(key)) return;
+            if (!open) return;
             foreach (var detail in row.Details)
                 GUI.Label(Line(indent + Indentation * 2f), new GUIContent(detail, detail), EditorStyles.miniLabel);
         }

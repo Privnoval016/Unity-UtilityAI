@@ -1,3 +1,5 @@
+using Object = UnityEngine.Object;
+
 namespace UtilityAI.Samples
 {
     /**
@@ -28,7 +30,7 @@ namespace UtilityAI.Samples
         public DecisionLog Log => Memory.Log;
 
         /** <summary>No scene object.</summary> */
-        public UnityEngine.Object Target => null;
+        public Object Target => null;
 
         /** <summary>The seed of its rolls.</summary> */
         public string Description { get; }

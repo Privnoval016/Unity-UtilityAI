@@ -40,7 +40,25 @@ namespace UtilityAI.EditorTools.Tests
         public void TheOptionDrawer_DrawsAndGrows() => AssertGrows(new OptionDrawer(), Option);
 
         [Test]
-        public void TheReasonerDrawer_DrawsAndGrows() => AssertGrows(new ReasonerDrawer(), "reasoner");
+        public void TheReasonerDrawer_DrawsAndGrows()
+        {
+            var drawer = new ReasonerDrawer();
+            Draw(drawer, _serialized.FindProperty("reasoner"), false);
+
+            AssertGrows(drawer, "reasoner");
+        }
+
+        [Test]
+        public void AnAssetsOwnReasoner_StartsUnfolded()
+        {
+            var property = _serialized.FindProperty("reasoner");
+            var drawer = new ReasonerDrawer();
+
+            var first = Draw(drawer, property, false);
+            var folded = Draw(drawer, property, false);
+
+            Assert.That(first, Is.GreaterThan(folded), "Unfolded on first sight, then as the user leaves it.");
+        }
 
         [Test]
         public void TheConsiderationDrawer_DrawsAndGrows() =>
