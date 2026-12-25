@@ -7,7 +7,7 @@ namespace UtilityAI.EditorTools
     /** <summary>The package's menu entries.</summary> */
     public static class UtilityAIMenus
     {
-        private const string Root = ToolMenus.Tools + "Utility AI/";
+        internal const string Root = ToolMenus.Tools + "Utility AI/";
 
         #region Public API
 
